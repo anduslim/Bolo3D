@@ -24,7 +24,7 @@ A three.js learning app for a 4 to 5 year old: a 3D pet that levels up, with hab
 - `src/map.js` the stepping-stone path per unit; `src/learn.js` subject/topic/level pages
 - `src/pin.js` (pure) and `src/parents.js` grown-ups PIN gate; unlocks live in `S.unlock = { all, lv: { unitId: true } }`
 - `src/letters.js`, `src/hanzi.js`, `src/games_zh.js` tracing stroke data; `src/challenge.js` level challenges
-- `src/bolo.js`, `src/chars/` the pet; `src/world.js` the room; `src/gfx.js` models and outfits; `src/audio.js` synthesised sounds
+- `src/bolo.js` the pet; `src/chars/` Chinese character stroke data; `src/world.js` the room; `src/gfx.js` models and outfits; `src/audio.js` synthesised sounds
 - `window.__app` exposes `go`, `app.S` etc. for tests
 
 ## Adding content
