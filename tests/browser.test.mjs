@@ -1,0 +1,129 @@
+// Plays the built page in headless Chrome: every activity starts without errors,
+// and on phone-sized screens the buttons are big enough and clear of the corner.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import puppeteer from 'puppeteer';
+import { buildActs } from '../src/curriculum.js';
+
+const PAGE = pathToFileURL(new URL('../index.html', import.meta.url).pathname).href;
+const OUT = new URL('../test-results/', import.meta.url).pathname; mkdirSync(OUT, { recursive: true });
+const ACT = {}; buildActs(ACT);
+const sl = ms => new Promise(r => setTimeout(r, ms));
+let browser;
+
+before(async () => {
+  const extra = process.env.CHROME_ARGS ? JSON.parse(process.env.CHROME_ARGS) : [];
+  browser = await puppeteer.launch({
+    executablePath: process.env.CHROME_PATH || undefined, headless: true,
+    args: [...extra, '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']
+  });
+});
+after(async () => { if (browser) await browser.close(); });
+
+async function open(width, height, touch = false) {
+  const page = await browser.newPage();
+  await page.setViewport({ width, height, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/WebGL|GL Driver|GPU stall/i.test(m.text())) errors.push(m.text()); });
+  // speech is instant in tests
+  await page.evaluateOnNewDocument(() => {
+    const f = { speak(u) { setTimeout(() => u.onend && u.onend(), 50); }, cancel() { }, getVoices() { return []; }, onvoiceschanged: null };
+    Object.defineProperty(window, 'speechSynthesis', { value: f });
+    localStorage.setItem('bolo3d.v1', JSON.stringify({ stars: 5, done: {}, stage: 0, outfit: {}, seen: true, won: [], log: {}, pet: { species: 'bolo', color: 0, name: 'Bolo' } }));
+  });
+  await page.goto(PAGE, { waitUntil: 'load', timeout: 90000 });
+  await page.waitForFunction(() => window.__app && window.__app.go, { timeout: 60000 });
+  await sl(1500);
+  await page.evaluate(() => { const s = document.querySelector('#start'); if (s) s.dispatchEvent(new PointerEvent('pointerup')); });
+  await sl(1500);
+  return { page, errors };
+}
+
+test('the page loads and the room shows with no errors', async () => {
+  const { page, errors } = await open(1280, 720);
+  assert.equal(await page.evaluate(() => document.body.dataset.mode), 'room');
+  await page.screenshot({ path: OUT + 'desktop-room.png' });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('every activity starts without errors', { timeout: 30 * 60 * 1000 }, async () => {
+  const { page, errors } = await open(1280, 720);
+  const failed = [];
+  for (const id of Object.keys(ACT)) {
+    const before = errors.length;
+    await page.evaluate(id => window.__app.go(id, 'map'), id);
+    await sl(1600);
+    const mode = await page.evaluate(() => document.body.dataset.mode);
+    if (mode !== 'game' || errors.length > before) failed.push(`${id} (${ACT[id].t}): ${mode} ${errors.slice(before).join(' | ')}`);
+  }
+  await page.evaluate(() => window.__app.go('room'));
+  assert.deepEqual(failed, []);
+  await page.close();
+});
+
+test('learning pages and maps open without errors', async () => {
+  const { page, errors } = await open(1280, 720);
+  for (const v of [{ view: 'subjects' }, { view: 'subject', sub: 'ma' }, { view: 'topic', topic: 'ma1' }, { view: 'topic', topic: 'en3' }, { view: 'topic', topic: 'zh1' }]) {
+    await page.evaluate(v => window.__app.go('learn', v), v); await sl(1800);
+  }
+  for (const u of ['ma1e', 'ma1m', 'ma1h', 'en3e', 'zh2h']) { await page.evaluate(u => window.__app.go('map', u), u); await sl(1400); }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// Phone sizes to support: an iPhone in landscape inside the Claude app, and a full-screen one.
+for (const [w, h] of [[742, 295], [844, 390]]) {
+  test(`on a ${w}x${h} phone the buttons are big and clear of the corner`, async () => {
+    const { page, errors } = await open(w, h, true);
+    const zone = 64; // the round button in the bottom right corner of the Claude app
+    const check = async (label, sel) => {
+      const boxes = await page.$$eval(sel, els => els.filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return { id: e.id || e.className, x: r.left, y: r.top, w: r.width, h: r.height }; }));
+      assert.ok(boxes.length > 0, `${label}: no buttons found for ${sel}`);
+      for (const b of boxes) {
+        assert.ok(b.w >= 38 && b.h >= 38, `${label}: ${b.id} is only ${b.w.toFixed(0)}x${b.h.toFixed(0)}px`);
+        assert.ok(b.x + b.w <= w + 1 && b.y + b.h <= h + 1 && b.x >= -1 && b.y >= -1, `${label}: ${b.id} is off screen`);
+        const inCorner = b.x + b.w > w - zone && b.y + b.h > h - zone;
+        assert.ok(!inCorner, `${label}: ${b.id} sits under the corner button`);
+      }
+    };
+    await check('room', '#side .rb, #dock .rb');
+    await page.screenshot({ path: OUT + `phone-${w}x${h}-room.png` });
+    await page.evaluate(() => window.__app.go('ma1e.0', 'map')); await sl(2500);
+    await check('game', '#ghud button');
+    await page.evaluate(() => window.__app.go('learn', { view: 'topic', topic: 'ma1' })); await sl(2500);
+    const cards = await page.$$eval('.lvc', els => els.map(e => e.getBoundingClientRect().bottom));
+    for (const b of cards) assert.ok(b <= h + 2, `level card bottom ${b.toFixed(0)} is below the screen`);
+    await page.screenshot({ path: OUT + `phone-${w}x${h}-levels.png` });
+    await check('learn header', '#learn .lh .rb');
+    // grown-ups gate: answer the sum, set a PIN twice, open the medium level
+    const tap = async sel => { await page.click(sel); await sl(200); };
+    const keys = async s => { for (const c of s) await tap(`#pinPad .k[data-k="${c}"]`); await sl(400); };
+    await tap('#learn .gu');
+    await check('pin pad', '#pin .k, #pin .x');
+    const [a, b] = (await page.$eval('#pinMsg b', e => e.textContent)).match(/\d+/g).map(Number);
+    await keys(String(a * b)); await tap('#pinPad .k[data-k="ok"]');
+    await keys('2580'); await keys('2580');
+    assert.equal(await page.$eval('#pin', e => e.dataset.mode), 'menu');
+    await check('grown-ups menu', '#pin .mi, #pin .x');
+    await page.screenshot({ path: OUT + `phone-${w}x${h}-grownups.png` });
+    const locked = () => page.$$eval('.lvc.lock', els => els.length);
+    assert.equal(await locked(), 2);
+    await page.evaluate(() => [...document.querySelectorAll('#pin .mi')].find(e => /medium/i.test(e.textContent)).click()); await sl(400);
+    assert.equal(await locked(), 1);
+    await tap('#pinX');
+    // a wrong PIN three times locks the keypad
+    await tap('#learn .gu');
+    assert.equal(await page.$eval('#pin', e => e.dataset.mode), 'enter');
+    await keys('1111'); await keys('1111'); await keys('1111');
+    assert.ok(await page.$eval('#pinPad', e => e.classList.contains('off')), 'keypad should wait after three wrong PINs');
+    await tap('#pinX');
+    const zoomOff = await page.evaluate(() => /user-scalable=no|maximum-scale=1/.test(document.querySelector('meta[name=viewport]')?.content || ''));
+    assert.ok(zoomOff, 'pinch and double tap zoom should be off');
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}

@@ -1,0 +1,26 @@
+{
+  "name": "bolo3d",
+  "version": "1.0.0",
+  "description": "Bolo 3D: a learning adventure with a 3D pet for a 4-year-old (maths, English, Chinese, habits)",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test tests/data.test.mjs",
+    "test:browser": "node --test --test-concurrency=1 tests/browser.test.mjs",
+    "check": "npm run build && npm test && npm run test:browser"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "esbuild": "^0.24.2",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "puppeteer": "^23.11.1"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

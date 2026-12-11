@@ -1,0 +1,54 @@
+# Bolo 3D
+
+A learning adventure for a 4-year-old with a 3D pet that grows as he learns.
+Everything runs in one web page (three.js), in landscape, on a phone, tablet or computer.
+
+## What's inside
+
+- **A playroom** with a pet to feed, bathe, dress, put to bed and play with. Tap the window to see the weather.
+- **Learning journeys** in four subjects, each topic with Easy, Medium and Hard paths and a challenge at the end:
+  - **Maths:** counting to 10, then in tens to 100 and hundreds to 1000; adding, taking away, shapes, patterns; writing 0 to 9.
+  - **English:** letter sounds, tracing letters, first words, action words.
+  - **Chinese 中文:** picture characters, counting 一 二 三 and brush writing with real stroke order.
+  - **Habits and focus:** calm breathing, brushing teeth and bath time.
+- **Rewards:** stars, new outfits, and the pet evolves after Hard challenges.
+- **A calendar** of what was played each day. Progress is saved in the browser.
+
+All characters and art are original.
+
+## Build and run
+
+```bash
+npm ci
+npm run build      # writes index.html, a single self-contained page
+```
+
+Open `index.html` in a browser. No server is needed.
+
+## Checks
+
+```bash
+npm test               # learning content: games, icons, stroke data, counting ranges
+npm run test:browser   # headless Chrome: every activity starts, and phone-size layout checks
+npm run check          # build + both
+```
+
+The browser tests check the two phone sizes the app is used on most (742x295 and 844x390 in landscape):
+buttons at least 38px, nothing under the round corner button, level cards on screen, and zoom turned off.
+Screenshots land in `test-results/`.
+
+GitHub Actions runs all of this on every push and pull request. Pushing a tag like `v1.0.0`
+builds the page, runs the checks and publishes a release with `index.html` attached.
+
+## Layout
+
+- `src/` game code (`main.js` entry, `curriculum.js` learning content, `games_*.js` activities, `letters.js` handwriting paths, `chars/` Chinese stroke data)
+- `src/template.html` page shell and styles
+- `tools/build.mjs` bundles everything into `index.html`
+- `tests/` content and browser checks
+
+Chinese stroke data comes from the Make Me a Hanzi project (Arphic Public License); three.js is MIT.
+
+## Grown-ups PIN
+
+The key button on the learning pages and the map opens a "Grown-ups only" keypad. The first time, a grown-up answers a sum (like 15 × 9) and picks a 4-digit PIN. After that the PIN opens a menu to open a locked level, every stop on a path, or everything (levels, stops and outfits), lock it all again, or change the PIN. Three wrong PINs pause the keypad for 30 seconds, and "Forgot PIN?" asks a new sum. The PIN is stored on the device only, as a hash.
