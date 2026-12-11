@@ -7,7 +7,7 @@ A three.js learning app for a 4 to 5 year old: a 3D pet that levels up, with hab
 - Build: `npm run build` (esbuild bundles `src/main.js` and inlines it into `src/template.html` at `/*BUNDLE*/`, writing `index.html` and `dist/index.html`)
 - Content checks: `npm test` (fast, no browser)
 - Browser checks: `npm run test:browser` (puppeteer; set `CHROME_PATH` to use a local Chrome). The "every activity starts" test takes several minutes.
-- Everything: `npm run check`. CI runs the same in `.github/workflows/ci.yml`; tags `v*` run `release.yml`, which attaches the built page to a GitHub release.
+- Everything: `npm run check`. CI runs the same in `.github/workflows/ci.yml`; changing `version` in package.json on main (or a `v*` tag) runs `release.yml`, which attaches the built page to a GitHub release.
 
 ## Rules (most important first)
 1. **Always verify on a phone.** Test landscape 742x295 and 844x390 as well as 1280x720. Tap targets at least 38px, no pinch or double-tap zoom, nothing in the bottom-right 64px corner (an app button sits there), nothing cut off the bottom. The phone tests in `tests/browser.test.mjs` enforce this; extend them for new screens.

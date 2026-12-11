@@ -1,11 +1,20 @@
 name: Release
 
+# A release is cut when the version in package.json changes on main
+# (or when a v* tag is pushed, or by hand from the Actions tab).
 on:
   push:
+    branches: [main]
+    paths: [package.json]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -14,20 +23,34 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
-      - run: npm run test:browser
-      - name: Name the page for download
-        run: cp index.html "bolo3d-${GITHUB_REF_NAME}.html"
-      - name: Publish the release
+      - name: Work out the version
+        id: v
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "bolo3d-${GITHUB_REF_NAME}.html" index.html \
-            --title "Bolo 3D $GITHUB_REF_NAME" --generate-notes \
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="v$(node -p "require('./package.json').version")"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG already exists, nothing to do"; echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.skip != '1'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.v.outputs.skip != '1'
+        run: npm ci
+      - if: steps.v.outputs.skip != '1'
+        run: npm run build
+      - if: steps.v.outputs.skip != '1'
+        run: npm test
+      - if: steps.v.outputs.skip != '1'
+        run: npm run test:browser
+      - name: Publish the release
+        if: steps.v.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          cp index.html "bolo3d-${TAG}.html"
+          gh release create "$TAG" "bolo3d-${TAG}.html" index.html \
+            --target "$GITHUB_SHA" --title "Bolo 3D $TAG" --generate-notes \
             --notes-file .github/release-notes.md

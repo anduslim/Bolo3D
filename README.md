@@ -37,7 +37,7 @@ The browser tests check the two phone sizes the app is used on most (742x295 and
 buttons at least 38px, nothing under the round corner button, level cards on screen, and zoom turned off.
 Screenshots land in `test-results/`.
 
-GitHub Actions runs all of this on every push and pull request. Pushing a tag like `v1.0.0`
+GitHub Actions runs all of this on every push and pull request. Changing the `version` in package.json on main (or pushing a tag like `v1.0.0`)
 builds the page, runs the checks and publishes a release with `index.html` attached.
 
 ## Layout
