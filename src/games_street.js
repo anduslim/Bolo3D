@@ -4,7 +4,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { app, V, $, PRAISE, nw, shuffle } from './app.js';
 import { Game } from './game.js';
 import { model, labelTex, bigStar, shadowAll, FONT } from './gfx.js';
-import { canvasTex } from './world.js';
+import { canvasTex, makeTv } from './world.js';
+import { openVid } from './videoui.js';
 import { toon, withOutline, rnd, pick } from './util.js';
 import { sfx } from './audio.js';
 import { shopPlan, purse } from './money.js';
@@ -88,18 +89,22 @@ function streetSet(g, o = {}) {
 export class Street extends Game {
   constructor() {
     super({ s: 'street' }); streetSet(this);
-    this.petAt = [-1.65, 1.05]; this.world.bounds = [-4.2, 4.2, 0.5, 1.2];
+    this.petAt = [0, 1.05]; this.world.bounds = [-5.6, 5.6, 0.5, 1.2];
     this.cam = { pos: V(0, 3.0, 9.6), look: V(0, 1.2, 0), fov: 38 };
     const bankIcon = bigStar(); bankIcon.scale.setScalar(1.3);
     const shopIcon = model('apple'); shopIcon.scale.setScalar(1.5);
     const toyIcon = model('balloon'); toyIcon.scale.setScalar(0.9);
+    const vs = [], vidIcon = makeTv(vs); vidIcon.scale.setScalar(0.55);
+    vs[0].userData.draw((x, W, H) => { x.fillStyle = '#7a4fe0'; x.fillRect(0, 0, W, H); x.fillStyle = '#ff3d3d'; x.beginPath(); x.roundRect(W / 2 - 70, H / 2 - 52, 140, 104, 30); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(W / 2 - 18, H / 2 - 30); x.lineTo(W / 2 + 32, H / 2); x.lineTo(W / 2 - 18, H / 2 + 30); x.closePath(); x.fill(); }); vidIcon.position.y = -0.3;
+    const vidIconG = new THREE.Group(); vidIconG.add(vidIcon);
     this.spots = {
-      bank: { x: -3.3, b: building({ w: 2.6, h: 2.5, col: 0x8fb8ff, roof: 0x2f5fb8, sign: 'BANK', signBg: '#2f5fb8', signCol: '#ffffff', signBorder: '#1f3b6e', icon: bankIcon }) },
-      shop: { x: 0, b: building({ w: 2.8, h: 2.4, col: 0xfff1d6, roof: 0x3dbe6a, sign: 'SUPERMARKET', signBg: '#3dbe6a', signCol: '#ffffff', signBorder: '#26944d', awning: 0x3dbe6a, icon: shopIcon }) },
-      toys: { x: 3.4, b: building({ w: 2.6, h: 2.5, col: 0xffd6e8, roof: 0xff5c8a, sign: 'TOY SHOP', signBg: '#ff5c8a', signCol: '#ffffff', signBorder: '#c83a68', awning: 0xffc0d6, icon: toyIcon }) }
+      bank: { x: -4.8, b: building({ w: 2.6, h: 2.5, col: 0x8fb8ff, roof: 0x2f5fb8, sign: 'BANK', signBg: '#2f5fb8', signCol: '#ffffff', signBorder: '#1f3b6e', icon: bankIcon }) },
+      shop: { x: -1.6, b: building({ w: 2.8, h: 2.4, col: 0xfff1d6, roof: 0x3dbe6a, sign: 'SUPERMARKET', signBg: '#3dbe6a', signCol: '#ffffff', signBorder: '#26944d', awning: 0x3dbe6a, icon: shopIcon }) },
+      toys: { x: 1.6, b: building({ w: 2.6, h: 2.5, col: 0xffd6e8, roof: 0xff5c8a, sign: 'TOY SHOP', signBg: '#ff5c8a', signCol: '#ffffff', signBorder: '#c83a68', awning: 0xffc0d6, icon: toyIcon }) },
+      videos: { x: 4.8, b: building({ w: 2.6, h: 2.5, col: 0xe3d6ff, roof: 0x8a5cf6, sign: 'VIDEOS', signBg: '#8a5cf6', signCol: '#ffffff', signBorder: '#6a3fd0', awning: 0xc7b6f2, icon: vidIconG }) }
     };
     for (const [k, s] of Object.entries(this.spots)) { s.b.position.set(s.x, 0, -1.4); this.scene.add(s.b); this.tappable(s.b, () => this.visit(k)); }
-    for (const x of [-5.3, -1.65, 1.7, 5.4]) this.add(lamp(), x, 0, -0.35);
+    for (const x of [-6.4, -3.2, 0, 3.2, 6.4]) this.add(lamp(), x, 0, -0.35);
     this.toyG = new THREE.Group(); this.scene.add(this.toyG);
   }
   enter() {
@@ -121,7 +126,9 @@ export class Street extends Game {
     const mx = (pet.pos.x + s.x) / 2; pet.hopQ = Math.abs(s.x - pet.pos.x) > 2.5 ? [[mx, 0.7, 3.4], [s.x, 0.55, 3.4]] : [[s.x, 0.55, 3.4]]; pet.setMode('hop');
     try { await this.until(() => pet.grounded && pet.mode === 'idle' && Math.abs(pet.pos.x - s.x) < 0.4); } catch (e) { return; }
     pet.say('whee'); await this.wait(350).catch(() => { });
-    if (app.cur === this) app.go({ bank: 'BK1', shop: 'SH1', toys: 'SH2' }[k], 'street');
+    if (app.cur !== this) return;
+    if (k === 'videos') { this.moving = false; openVid('shop', () => { this.hud(); pet.cheer && pet.cheer(0.5); }); return; }
+    app.go({ bank: 'BK1', shop: 'SH1', toys: 'SH2' }[k], 'street');
   }
 }
 

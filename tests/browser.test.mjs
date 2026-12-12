@@ -114,6 +114,13 @@ for (const [w, h] of [[742, 295], [844, 390]]) {
     await check('book', '#book button');
     await page.screenshot({ path: OUT + `phone-${w}x${h}-book.png` });
     await page.click('#bkBack'); await sl(1500);
+    // the TV: with nothing bought it says where to buy videos
+    const tvp = await page.evaluate(() => { const A = window.__app; const v = A.world.tvG.getWorldPosition(A.world.tvG.position.clone()); v.y = 0.8; v.project(A.camera); const r = A.renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; });
+    await page.mouse.click(tvp.x, tvp.y);
+    await page.waitForSelector('#vid.show', { timeout: 8000 }); await sl(500);
+    assert.ok(await page.$('#vid .vempty'), 'empty TV says how to get a video');
+    await check('TV', '#vid .vh button');
+    await page.click('#vBack'); await sl(1200);
     // the street outside, the bank and a shop
     // tap the front door: the pet walks over, opens it and goes out
     const dp = await page.evaluate(() => { const A = window.__app; const v = A.world.doorPos.clone(); v.y = 1.0; v.z += 0.1; v.project(A.camera); const r = A.renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; });
@@ -124,6 +131,21 @@ for (const [w, h] of [[742, 295], [844, 390]]) {
     assert.equal(await page.evaluate(() => document.body.dataset.mode), 'street');
     await check('street', '#shud .rb');
     await page.screenshot({ path: OUT + `phone-${w}x${h}-street.png` });
+    // the video shop: buy a video for 5 stars
+    const vsp = await page.evaluate(() => { const A = window.__app; const s = A.app.cur.spots.videos.b; const v = s.getWorldPosition(s.position.clone()); v.y = 1.2; v.project(A.camera); const r = A.renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; });
+    assert.ok(vsp.x > 0 && vsp.x < w - 64 && vsp.y > 0 && vsp.y < h, `video shop on screen: ${vsp.x},${vsp.y}`);
+    await page.evaluate(() => { window.__app.app.S.stars = Math.max(5, window.__app.app.S.stars || 0); });
+    await page.mouse.click(vsp.x, vsp.y);
+    await page.waitForSelector('#vid.show', { timeout: 10000 }); await sl(500);
+    await check('video shop', '#vid .vh button');
+    const vb = await page.$$eval('#vid .vb button', els => els.map(e => { const r = e.getBoundingClientRect(); return [e.className, r.width, r.height, r.right]; }));
+    for (const [c, bw, bh, br] of vb) { assert.ok(bw >= 38 && bh >= 38, `video shop: ${c} is only ${bw.toFixed(0)}x${bh.toFixed(0)}px`); assert.ok(br <= w - 40, `video shop: ${c} runs under the corner button`); }
+    await page.screenshot({ path: OUT + `phone-${w}x${h}-videos.png` });
+    const before = await page.evaluate(() => window.__app.app.S.stars);
+    await page.click('#vid [data-buy]'); await sl(500);
+    assert.equal(await page.evaluate(() => window.__app.app.S.stars), before - 5);
+    assert.equal(await page.evaluate(() => window.__app.app.S.vids.own.length), 1);
+    await page.click('#vBack'); await sl(800);
     for (const id of ['BK1', 'SH1', 'SH2']) {
       await page.evaluate(id => window.__app.go(id, 'street'), id); await sl(2500);
       assert.equal(await page.evaluate(() => document.body.dataset.mode), 'game', id);
