@@ -8,6 +8,7 @@ import { outfit, OUTFITS, SLOT_DIR, REWARDS } from './gfx.js';
 import { openParents, KEY } from './parents.js';
 import { MapScene, ACT, ORDER } from './map.js';
 import { GAMES } from './games.js';
+import { Street } from './games_street.js';
 import { Hub, LEARN } from './learn.js';
 import { TOPIC } from './curriculum.js';
 
@@ -340,6 +341,7 @@ const ROOM = {
 };
 const MAP = new MapScene();
 const HUB = new Hub();
+const STREET = new Street();
 app.cur = ROOM;
 function setUI(mode) { document.body.dataset.mode = mode; delete document.body.dataset.g; }
 function fadeSwap(fn) {
@@ -355,6 +357,7 @@ async function go(where, arg) {
   await fadeSwap(() => {
     if (where === 'room') { app.cur = ROOM; ROOM.enter(); setUI('room'); }
     else if (where === 'map') { app.cur = MAP; MAP.enter(arg); setUI('map'); }
+    else if (where === 'street') { app.cur = STREET; STREET.enter(); setUI('street'); }
     else if (where === 'learn') { app.cur = HUB; HUB.enter(); setUI('learn'); LEARN.show(arg || {}); }
     else { // a game
       const def = ACT[where]; const G = GAMES[def.s];
@@ -395,7 +398,7 @@ async function runGame(g) {
   const evolveTo = g.evolveTo;
   const tp = TOPIC[g.def.topic]; const nextId = tp ? tp.ids.find(k => S.done[k] === undefined) : ORDER.find(k => !S.done[k]);
   w.querySelector('.next').style.display = (g.from === 'map' && !evolveTo && nextId) ? '' : 'none';
-  w.querySelector('.back').innerHTML = evolveTo !== undefined ? '★ Evolve!' : (g.from === 'map' ? 'Map' : 'Home');
+  w.querySelector('.back').innerHTML = evolveTo !== undefined ? '★ Evolve!' : ({ map: 'Map', street: 'Street' }[g.from] || 'Home');
   w.classList.add('show');
   w.querySelector('.back').onclick = async () => {
     sfx.click(); w.classList.remove('show');
@@ -409,6 +412,8 @@ $('#gHome').onclick = () => { sfx.click(); go(app.cur.from || 'map'); };
 $('#gAgain').onclick = () => { sfx.click(); sayAgain(); };
 $('#mPar').innerHTML = KEY; $('#mPar').onclick = () => openParents({ map: app.cur && app.cur.topic, refresh: () => { if (app.cur && app.cur.build) app.cur.build(); } });
 $('#mHome').onclick = () => { sfx.click(); go('learn', app.topic ? { view: 'topic', topic: app.topic } : { view: 'subjects' }); };
+$('#bOut').onclick = () => { audioInit(); sfx.click(); go('street'); };
+$('#sHome').onclick = () => { sfx.click(); go('room'); };
 $('#bMap').onclick = () => { audioInit(); sfx.click(); go('learn', { view: 'subjects' }); };
 document.querySelectorAll('[data-care]').forEach(b => b.onclick = () => { audioInit(); sfx.click(); go(b.dataset.care, 'room'); });
 setUI('room');

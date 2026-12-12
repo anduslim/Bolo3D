@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { SUBJECTS, TOPIC, LEVELS, buildActs, levelOpen } from '../src/curriculum.js';
 import { LATIN, LETTER_HINT } from '../src/letters.js';
+import { shopPlan, purse } from '../src/money.js';
 import { pinHash, pinOk, grownUpSum, unlocked, wrongTry, waitLeft } from '../src/pin.js';
 
 const src = f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
@@ -103,4 +104,20 @@ test('the grown-ups PIN is hashed, checked and locks after three wrong tries', (
   wrongTry(st, 0); assert.equal(waitLeft(st, 0), 30); assert.equal(waitLeft(st, 30000), 0);
   assert.ok(!unlocked({}, 'ma1m')); assert.ok(unlocked({ unlock: { lv: { ma1m: true } } }, 'ma1m'));
   assert.ok(!unlocked({ unlock: { lv: { ma1m: true } } }, 'ma1h')); assert.ok(unlocked({ unlock: { all: true } }, 'ma1h'));
+});
+
+test('shop prices are always payable with the coins on the counter', () => {
+  for (let coins = 0; coins <= 30; coins++) for (const toys of [false, true]) for (let k = 0; k < 20; k++) {
+    const plan = shopPlan(coins, toys);
+    assert.ok(plan.reduce((a, b) => a + b, 0) <= coins, `${coins} coins can't pay ${plan}`);
+    let left = coins;
+    for (const p of plan) {
+      assert.ok(toys ? p >= 6 && p <= 10 : p >= 1 && p <= 5, `odd price ${p}`);
+      const { fives, ones } = purse(left, p, toys);
+      assert.ok(fives * 5 + ones >= p, `${left} coins: purse ${fives}x5 + ${ones} can't pay ${p}`);
+      assert.ok(fives * 5 + ones <= left, `purse shows more coins than the child has`);
+      left -= p;
+    }
+    if (!toys && coins >= 1) assert.ok(plan.length >= 1); if (toys && coins >= 6) assert.ok(plan.length >= 1);
+  }
 });

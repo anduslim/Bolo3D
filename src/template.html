@@ -65,8 +65,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#bfe3ff;font-family:'B
 
 /* scene modes */
 body:not([data-mode="room"]) #tag, body:not([data-mode="room"]) #side, body:not([data-mode="room"]) #dots, body:not([data-mode="room"]) #hintTxt, body:not([data-mode="room"]) #hand, body:not([data-mode="room"]) #dock{display:none!important}
-#ghud,#mhud{display:none}
-body[data-mode="game"] #ghud{display:flex} body[data-mode="map"] #mhud{display:flex}
+#ghud,#mhud,#shud{display:none}
+body[data-mode="game"] #ghud{display:flex} body[data-mode="map"] #mhud{display:flex} body[data-mode="street"] #shud{display:flex}
 #fade{position:fixed;inset:0;z-index:30;background:#3b2a8a;opacity:0;pointer-events:none;transition:opacity .3s}
 #fade.on{opacity:1}
 #dock{right:calc(14*var(--u) + var(--sr));bottom:calc(18*var(--u));display:flex;gap:calc(12*var(--u));align-items:flex-end}
@@ -74,6 +74,9 @@ body[data-mode="game"] #ghud{display:flex} body[data-mode="map"] #mhud{display:f
 #dock .rb svg{width:calc(40*var(--u));height:calc(40*var(--u))}
 #bMap{width:auto!important;height:calc(84*var(--u))!important;padding:0 calc(22*var(--u)) 0 calc(14*var(--u));gap:calc(8*var(--u));font-family:inherit;font-weight:800;font-size:calc(26*var(--u));color:#fff;background:#ff7a3d;box-shadow:0 calc(7*var(--u)) 0 #c4501a,0 calc(12*var(--u)) calc(20*var(--u)) rgba(0,0,0,.18)}
 #bMap svg{width:calc(52*var(--u))!important;height:calc(52*var(--u))!important}
+#bOut{background:#1fa37a!important}
+#sTitle{text-shadow:0 calc(4*var(--u)) 0 #1fa37a,0 calc(8*var(--u)) calc(16*var(--u)) rgba(0,0,0,.2)}
+#sCoins svg{fill:#ffc83a;stroke:#9a6b00}
 #hintTxt{left:calc(18*var(--u));bottom:calc(64*var(--u));transform:translate(0,320%)}
 #hintTxt.show{transform:none}
 #ghud{position:fixed;z-index:6;left:calc(16*var(--u));right:calc(16*var(--u) + var(--sr));top:calc(14*var(--u));align-items:center;gap:calc(12*var(--u));pointer-events:none}
@@ -84,11 +87,11 @@ body[data-mode="game"] #ghud{display:flex} body[data-mode="map"] #mhud{display:f
 #gRounds i{width:calc(18*var(--u));height:calc(18*var(--u));border-radius:50%;background:#e3e6f2;display:block}
 #gRounds i.on{background:#ffd23f;box-shadow:0 0 0 calc(2*var(--u)) #e0a100 inset}
 #ghud .sp{flex:1}
-#mhud{position:fixed;z-index:6;left:calc(16*var(--u));right:calc(16*var(--u) + var(--sr));top:calc(14*var(--u));align-items:center;gap:calc(14*var(--u));pointer-events:none}
-#mhud>*{pointer-events:auto}
-#mStars{display:flex;align-items:center;gap:calc(6*var(--u));background:#fff;border-radius:calc(999*var(--u));padding:calc(6*var(--u)) calc(18*var(--u)) calc(2*var(--u)) calc(10*var(--u));font-weight:800;font-size:calc(28*var(--u));box-shadow:0 calc(5*var(--u)) 0 #c9d9ea}
-#mStars svg{width:calc(34*var(--u));height:calc(34*var(--u));fill:#ffd23f;stroke:#c98a00}
-#mTitle{color:#fff;font-weight:800;font-size:calc(34*var(--u));text-shadow:0 calc(4*var(--u)) 0 #2f7df6,0 calc(8*var(--u)) calc(16*var(--u)) rgba(0,0,0,.2)}
+#mhud,#shud{position:fixed;z-index:6;left:calc(16*var(--u));right:calc(16*var(--u) + var(--sr));top:calc(14*var(--u));align-items:center;gap:calc(14*var(--u));pointer-events:none}
+#mhud>*,#shud>*{pointer-events:auto}
+#mStars,#shud .chip{display:flex;align-items:center;gap:calc(6*var(--u));background:#fff;border-radius:calc(999*var(--u));padding:calc(6*var(--u)) calc(18*var(--u)) calc(2*var(--u)) calc(10*var(--u));font-weight:800;font-size:calc(28*var(--u));box-shadow:0 calc(5*var(--u)) 0 #c9d9ea}
+#mStars svg,#shud .chip svg{width:calc(34*var(--u));height:calc(34*var(--u));fill:#ffd23f;stroke:#c98a00}
+#mTitle,#sTitle{color:#fff;font-weight:800;font-size:calc(34*var(--u));text-shadow:0 calc(4*var(--u)) 0 #2f7df6,0 calc(8*var(--u)) calc(16*var(--u)) rgba(0,0,0,.2)}
 #cap{position:fixed;z-index:7;left:50%;bottom:calc(22*var(--u));transform:translate(-50%,180%);max-width:min(calc(860*var(--u)),82vw);background:#fff;border-radius:calc(28*var(--u));padding:calc(12*var(--u)) calc(28*var(--u)) calc(8*var(--u));font-weight:800;font-size:clamp(calc(22*var(--u)),2.6vw,calc(32*var(--u)));line-height:1.25;text-align:center;box-shadow:0 calc(7*var(--u)) 0 #c9d9ea,0 calc(14*var(--u)) calc(26*var(--u)) rgba(0,0,0,.16);transition:transform .35s cubic-bezier(.2,1.4,.4,1);pointer-events:none}
 #cap.show{transform:translate(-50%,0)}
 #cap:empty{display:none}
@@ -284,10 +287,12 @@ body.short .lvc .lt em{font-size:calc(21*var(--u))}
   <button class="rb" data-care="D1" aria-label="Dress up"><svg viewBox="0 0 48 48"><path d="M24 10a4 4 0 1 1 4 4l-4 3" fill="none" stroke="#5b5a7a" stroke-width="3" stroke-linecap="round"/><path d="M24 17L6 32h36z" fill="#ff8fb8" stroke="#b0506e" stroke-width="3" stroke-linejoin="round"/><path d="M6 32h36" stroke="#b0506e" stroke-width="3"/></svg></button>
   <button class="rb" data-care="P1" aria-label="Pizza"><svg viewBox="0 0 48 48"><path d="M24 44L6 10q18-8 36 0z" fill="#ffc84a" stroke="#9a6b00" stroke-width="3" stroke-linejoin="round"/><path d="M6 10q18-8 36 0" fill="none" stroke="#d9a066" stroke-width="6" stroke-linecap="round"/><circle cx="20" cy="18" r="4" fill="#d63a2f"/><circle cx="29" cy="23" r="4" fill="#d63a2f"/><circle cx="23" cy="31" r="3.5" fill="#d63a2f"/></svg></button>
   <button class="rb" data-care="H1" aria-label="Brush teeth"><svg viewBox="0 0 48 48"><rect x="4" y="27" width="30" height="8" rx="4" fill="#35c4b5" stroke="#1a7a70" stroke-width="3" transform="rotate(-30 19 31)"/><rect x="28" y="8" width="14" height="10" rx="3" fill="#fff" stroke="#1a7a70" stroke-width="3" transform="rotate(-30 35 13)"/><circle cx="38" cy="30" r="3" fill="#bfe8ff"/><circle cx="42" cy="22" r="2" fill="#bfe8ff"/></svg></button>
+  <button class="rb" id="bOut" aria-label="Go outside"><svg viewBox="0 0 48 48"><rect x="11" y="6" width="26" height="38" rx="3" fill="#ffd9a8" stroke="#7a4b20" stroke-width="3"/><path d="M15 44V10h18v34" fill="#ffffff" stroke="#7a4b20" stroke-width="3" stroke-linejoin="round"/><path d="M15 10l14 4v30H15z" fill="#d98a3e" stroke="#7a4b20" stroke-width="3" stroke-linejoin="round"/><circle cx="25" cy="28" r="2.2" fill="#ffd23f"/></svg></button>
   <button class="rb" id="bMap" aria-label="Learn"><svg viewBox="0 0 64 64"><path d="M6 14l16-6 20 6 16-6v42l-16 6-20-6-16 6z" fill="#fff6cf" stroke="#7a4b20" stroke-width="3.5" stroke-linejoin="round"/><path d="M22 8v42M42 14v42" stroke="#7a4b20" stroke-width="2.5"/><path d="M12 40q8-14 18-6t20-14" fill="none" stroke="#e8473b" stroke-width="3.5" stroke-dasharray="4 4" stroke-linecap="round"/><circle cx="50" cy="20" r="4" fill="#e8473b"/></svg><span>Learn</span></button>
 </div>
 <div id="ghud"><button class="rb" id="gHome" aria-label="Back"><svg viewBox="0 0 48 48"><path d="M8 23L24 9l16 14" fill="none" stroke="#5b5a7a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 21v18h22V21" fill="#ffd23f" stroke="#5b5a7a" stroke-width="4" stroke-linejoin="round"/><rect x="20" y="28" width="8" height="11" fill="#ff7a3d"/></svg></button><div id="gTitle"></div><div id="gRounds"></div><div class="sp"></div><button class="rb" id="gAgain" aria-label="Hear it again"><svg viewBox="0 0 48 48"><path d="M8 18v12h8l10 8V10l-10 8z" fill="#2f7df6"/><path d="M32 17a9 9 0 0 1 0 14M36 12a15 15 0 0 1 0 24" stroke="#2f7df6" stroke-width="4" fill="none" stroke-linecap="round"/></svg></button></div>
 <div id="mhud"><button class="rb" id="mHome" aria-label="Bolo's room"><svg viewBox="0 0 48 48"><path d="M8 23L24 9l16 14" fill="none" stroke="#5b5a7a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 21v18h22V21" fill="#ffd23f" stroke="#5b5a7a" stroke-width="4" stroke-linejoin="round"/><rect x="20" y="28" width="8" height="11" fill="#ff7a3d"/></svg></button><div id="mTitle">Adventure</div><div class="sp" style="flex:1"></div><button class="rb gu" id="mPar" aria-label="Grown-ups"></button><div id="mStars"><svg viewBox="0 0 48 48"><path d="M24 4l5.6 12.8 13.9 1.2-10.6 9.2 3.2 13.6L24 33.6 11.9 40.8l3.2-13.6L4.5 18l13.9-1.2z" stroke-width="3" stroke-linejoin="round"/></svg><span>0</span></div></div>
+<div id="shud"><button class="rb" id="sHome" aria-label="Back home"><svg viewBox="0 0 48 48"><path d="M8 23L24 9l16 14" fill="none" stroke="#5b5a7a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 21v18h22V21" fill="#ffd23f" stroke="#5b5a7a" stroke-width="4" stroke-linejoin="round"/><rect x="20" y="28" width="8" height="11" fill="#ff7a3d"/></svg></button><div id="sTitle">Our street</div><div class="sp" style="flex:1"></div><div class="chip" id="sStars"><svg viewBox="0 0 48 48"><path d="M24 4l5.6 12.8 13.9 1.2-10.6 9.2 3.2 13.6L24 33.6 11.9 40.8l3.2-13.6L4.5 18l13.9-1.2z" stroke-width="3" stroke-linejoin="round"/></svg><span>0</span></div><div class="chip" id="sCoins"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" stroke-width="3"/><circle cx="24" cy="24" r="13" fill="none" stroke-width="2.5"/></svg><span>0</span></div></div>
 <div id="learn"></div>
 <div id="cap"></div>
 <div id="win"><div class="card"><h2>Great job!</h2><div class="st"></div><p class="prize"></p><div class="row"><button class="pill back">Map</button><button class="pill next">Next</button></div></div></div>
