@@ -8,6 +8,8 @@ import { outfit, OUTFITS, SLOT_DIR, REWARDS } from './gfx.js';
 import { openParents, KEY } from './parents.js';
 import { openChart } from './chartui.js';
 import { openBook, closeBook, bookOpen } from './bookui.js';
+import { openVid } from './videoui.js';
+import { ensureVids } from './videos.js';
 import { ensure as ensureChart } from './chart.js';
 import { MapScene, ACT, ORDER } from './map.js';
 import { GAMES } from './games.js';
@@ -67,7 +69,7 @@ export function wearOutfit() {
 }
 app.owned = owned;
 app.wearOutfit = wearOutfit; wearOutfit(); world.drawCalendar(S.log || {});
-ensureChart(S); app.redrawChart = () => { world.drawChart(S.chart); world.drawCalendar(S.log || {}); }; app.redrawChart();
+ensureChart(S); app.redrawChart = () => { world.drawChart(S.chart); world.drawCalendar(S.log || {}); }; app.redrawChart(); ensureVids(S); app.redrawTv = () => world.drawTv(S.vids.own.length); app.redrawTv();
 
 /* ---------------- input ---------------- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -99,6 +101,7 @@ function roomDown(e) {
     else if (n === 'window') { audioInit(); sfx.click(); lookOutWindow(); ptr.kind = 'none'; }
     else if (n === 'door') { audioInit(); sfx.click(); goOutside(); ptr.kind = 'none'; }
     else if (n === 'chart') { audioInit(); sfx.click(); goChart(); ptr.kind = 'none'; }
+    else if (n === 'tv') { audioInit(); sfx.click(); goTv(); ptr.kind = 'none'; }
     else if (n === 'book') { audioInit(); sfx.click(); readBook(hk.object.userData.i); ptr.kind = 'none'; }
     else if (n === 'calendar') { audioInit(); sfx.click(); openCal(); ptr.kind = 'none'; }
     else if (n === 'bed') { audioInit(); if (world.nightT < 0.5) toggleNight(); else goToBed(); ptr.kind = 'none'; }
@@ -265,6 +268,18 @@ async function readBook(i) {
     b.visible = true; pet.gazeYaw = null; pet.cheer && pet.cheer(0.6); pet.idleT = 2.5;
     await flyBook(b, H, 650); b.position.copy(H); b.rotation.y = 0;
   });
+}
+// the pet walks to the TV and the list of bought videos opens
+let tvRun = 0;
+async function goTv() {
+  const run = ++tvRun; if (busy || pet.mode === 'held') return;
+  if (pet.sleeping) { pet.wake(); world.blanket.visible = false; }
+  const P = world.tvPos;
+  await hopNear(P.x + 0.9, -1.2, () => run === tvRun);
+  if (run !== tvRun || pet.mode === 'held') return;
+  pet.gazeYaw = -Math.PI * 0.75; pet.look.set(P.x, 1.0, P.z); pet.wave = 1;
+  await new Promise(r => setTimeout(r, 400)); if (run !== tvRun) return;
+  openVid('tv', () => { pet.gazeYaw = null; pet.cheer && pet.cheer(0.5); app.redrawTv(); });
 }
 let outRun = 0;
 async function goOutside() {

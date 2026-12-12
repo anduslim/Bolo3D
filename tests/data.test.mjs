@@ -7,6 +7,7 @@ import { LATIN, LETTER_HINT } from '../src/letters.js';
 import { shopPlan, purse } from '../src/money.js';
 import * as CH from '../src/chart.js';
 import { BOOKS } from '../src/stories.js';
+import * as VID from '../src/videos.js';
 import { pinHash, pinOk, grownUpSum, unlocked, wrongTry, waitLeft } from '../src/pin.js';
 
 const src = f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
@@ -157,4 +158,20 @@ test('star chart streaks and badges', () => {
 test('every shelf book has a title and short pages to read', () => {
   assert.equal(BOOKS.length, 4);
   for (const b of BOOKS) { assert.ok(b.t); assert.ok(b.pages.length >= 3); for (const [pic, txt] of b.pages) { assert.ok(pic && txt); assert.ok(txt.length <= 70, `long page: ${txt}`); } }
+});
+
+test('videos cost 5 stars, wait on the TV, and only ever open YouTube', () => {
+  const S = { stars: 9 }; const V = VID.ensureVids(S);
+  assert.equal(VID.PRICE, 5); assert.ok(V.list.length >= 4);
+  for (const v of V.list) assert.ok(VID.youTubeUrl(v.url), `${v.t} is not a YouTube link`);
+  const o = VID.buy(S, V.list[0].id); assert.ok(o); assert.equal(S.stars, 4); assert.equal(V.own.length, 1);
+  assert.equal(VID.buy(S, V.list[1].id), null, 'not enough stars'); assert.equal(S.stars, 4);
+  assert.ok(VID.watch(S, o.k).startsWith('https://www.youtube.com/')); assert.equal(V.own.length, 0, 'one watch per video');
+  assert.equal(VID.watch(S, o.k), null);
+  for (const bad of ['http://www.youtube.com/watch?v=x', 'https://youtube.com.evil.example/watch', 'https://evil.example/?u=https://youtube.com', 'javascript:alert(1)', 'https://user@www.youtube.com/', ''])
+    assert.equal(VID.youTubeUrl(bad), null, bad);
+  assert.ok(VID.youTubeUrl('https://youtu.be/abc123')); assert.ok(VID.youTubeUrl('https://www.youtubekids.com/watch?v=abc'));
+  assert.equal(VID.addVid(S, 'Bad', '🎬', 'https://example.com/v'), null);
+  const v = VID.addVid(S, ' Bus song ', '🚌', 'https://www.youtube.com/watch?v=abc'); assert.equal(v.t, 'Bus song');
+  assert.ok(VID.removeVid(S, v.id));
 });

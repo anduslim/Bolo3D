@@ -130,12 +130,21 @@ export class World {
     const ts = withOutline(starGeo(0.22, 0.08), toon(0xffd23f), 0x9a6b00, 0.012); ts.position.set(2.9, 3.6, -2.7); S.add(ts); this.shelfStar = ts;
 
     // plant
-    const pot = withOutline(new THREE.CylinderGeometry(0.42, 0.32, 0.6, 24), toon(0xf26b3a), 0x8a3a1a, 0.02); pot.position.set(-3.9, 0.3, -2.3); S.add(pot);
+    const PX = 0.02, PZ = -2.5;
+    const pot = withOutline(new THREE.CylinderGeometry(0.36, 0.28, 0.52, 24), toon(0xf26b3a), 0x8a3a1a, 0.02); pot.position.set(PX, 0.26, PZ); S.add(pot);
     for (let i = 0; i < 6; i++) {
       const leaf = withOutline(new THREE.SphereGeometry(0.28, 16, 12), toon(0x4cbf6b), 0x23703a, 0.018);
-      const a = i / 6 * Math.PI * 2; leaf.scale.set(0.45, 1.3, 0.25); leaf.position.set(-3.9 + Math.cos(a) * 0.22, 1.0 + (i % 2) * 0.2, -2.3 + Math.sin(a) * 0.22); leaf.rotation.set(Math.sin(a) * 0.5, a, Math.cos(a) * 0.5);
+      const a = i / 6 * Math.PI * 2; leaf.scale.set(0.4, 1.15, 0.22); leaf.position.set(PX + Math.cos(a) * 0.19, 0.85 + (i % 2) * 0.18, PZ + Math.sin(a) * 0.19); leaf.rotation.set(Math.sin(a) * 0.5, a, Math.cos(a) * 0.5);
       S.add(leaf);
     }
+
+    // the TV on a low cabinet in the corner (tap it to watch a video bought at the video shop)
+    const tvg = new THREE.Group(); tvg.position.set(-3.65, 0, -2.35); tvg.rotation.y = 0.35; S.add(tvg); this.tvG = tvg; this.tvPos = V(-3.65, 0, -2.35);
+    const cab = withOutline(new RoundedBoxGeometry(1.4, 0.42, 0.6, 2, 0.06), toon(0xc98a5a), 0x6b4423, 0.016); cab.position.y = 0.22; tvg.add(cab);
+    [-0.38, 0.38].forEach(x => { const k = withOutline(new THREE.SphereGeometry(0.045, 10, 8), toon(0xffd23f), 0x9a6b00, 0.01); k.position.set(x, 0.24, 0.31); tvg.add(k); });
+    const tv = makeTv(this.tvScreen = []); tv.scale.setScalar(0.88); tv.position.set(0, 0.43, 0); tvg.add(tv);
+    const tvHit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.75, 0.9), new THREE.MeshBasicMaterial({ visible: false })); tvHit.position.y = 0.75; tvHit.name = 'tv'; tvg.add(tvHit); this.pickables.push(tvHit);
+    this.drawTv(0);
 
     // Bolo's bed: a round plush cushion with a pillow and a blanket (tap it for bedtime)
     const bedG = new THREE.Group(); bedG.position.set(-1.85, 0, -1.3); S.add(bedG); this.bedG = bedG; this.bedPos = V(-1.85, 0, -1.25);
@@ -257,6 +266,16 @@ export class World {
     }
     this.chartTex.needsUpdate = true;
   }
+  // the TV screen shows a play button and how many bought videos are waiting
+  drawTv(n) {
+    const scr = this.tvScreen && this.tvScreen[0]; if (!scr) return;
+    scr.userData.draw((x, W, H) => {
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, n ? '#3a2f8f' : '#2b3550'); g.addColorStop(1, n ? '#7a4fe0' : '#3d4a6b'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.fillStyle = n ? '#ff3d3d' : '#55617f'; x.beginPath(); x.roundRect(W / 2 - 70, H / 2 - 52, 140, 104, 30); x.fill();
+      x.fillStyle = '#fff'; x.beginPath(); x.moveTo(W / 2 - 18, H / 2 - 30); x.lineTo(W / 2 + 32, H / 2); x.lineTo(W / 2 - 18, H / 2 + 30); x.closePath(); x.fill();
+      if (n) { x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(W - 46, 46, 34, 0, 7); x.fill(); x.fillStyle = '#5a3a00'; x.font = '800 44px "Baloo 2", system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), W - 46, 50); }
+    });
+  }
   drawCalendar(log) {
     const x = this.calCanvas.getContext('2d'), W = 256, Hh = 300, d = new Date();
     const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -294,6 +313,19 @@ export class World {
 }
 
 /* ---------------- foods ---------------- */
+/* a cartoon TV; push its screen mesh into out so its picture can be redrawn */
+export function makeTv(out = []) {
+  const g = new THREE.Group();
+  const body = withOutline(new RoundedBoxGeometry(1.2, 0.85, 0.22, 3, 0.08), toon(0x5b5a7a), 0x2b2a40, 0.016); body.position.y = 0.5; g.add(body);
+  const c = document.createElement('canvas'); c.width = 320; c.height = 216; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.69), new THREE.MeshBasicMaterial({ map: t })); scr.position.set(0, 0.5, 0.115); g.add(scr);
+  scr.userData.draw = f => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); f(x, c.width, c.height); t.needsUpdate = true; };
+  out.push(scr);
+  const foot = withOutline(new THREE.CylinderGeometry(0.16, 0.22, 0.08, 16), toon(0x5b5a7a), 0x2b2a40, 0.01); foot.position.y = 0.04; g.add(foot);
+  [-1, 1].forEach(k => { const a = withOutline(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), toon(0x5b5a7a), 0x2b2a40, 0.008); a.position.set(k * 0.14, 1.08, -0.02); a.rotation.z = -k * 0.5; g.add(a);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), toon(0xff5c8a)); b.position.set(k * 0.24, 1.27, -0.02); g.add(b); });
+  return g;
+}
 export function foodMesh(kind) {
   const g = new THREE.Group();
   if (kind === 'apple') {
