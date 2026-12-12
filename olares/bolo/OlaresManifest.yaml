@@ -1,0 +1,56 @@
+olaresManifest.version: '0.10.0'
+olaresManifest.type: app
+apiVersion: 'v1'
+
+metadata:
+  name: bolo
+  appid: bolo
+  title: Bolo 3D
+  description: A learning app for young children with a 3D pet that levels up.
+  icon: https://raw.githubusercontent.com/anduslim/Bolo3D/main/olares/icon.png
+  version: 1.0.0
+  categories:
+  - Education
+
+entrances:
+- name: bolo
+  host: bolo
+  port: 8080
+  title: Bolo 3D
+  icon: https://raw.githubusercontent.com/anduslim/Bolo3D/main/olares/icon.png
+  authLevel: private
+  openMethod: window
+
+permission:
+  appData: false
+  appCache: false
+
+spec:
+  versionName: '1.0.0'
+  fullDescription: |
+    Bolo 3D is a learning app for young children. A 3D pet lives in a little room, learns with the child
+    (maths, letters, tracing, Chinese characters), earns stars, shops on the street, keeps a star chart
+    of good jobs and reads picture books aloud. Progress is saved in the browser.
+  developer: anduslim
+  sourceCode: https://github.com/anduslim/Bolo3D
+  submitter: anduslim
+  locale:
+  - en-US
+  supportArch:
+  - amd64
+  - arm64
+  requiredMemory: 32Mi
+  limitedMemory: 128Mi
+  requiredDisk: 16Mi
+  limitedDisk: 64Mi
+  requiredCpu: 20m
+  limitedCpu: 200m
+
+workloadReplicas:
+  bolo: 1
+
+options:
+  dependencies:
+  - name: olares
+    type: system
+    version: '>=1.10.0-0'

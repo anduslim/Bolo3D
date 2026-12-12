@@ -26,6 +26,7 @@ A three.js learning app for a 4 to 5 year old: a 3D pet that levels up, with hab
 - `src/letters.js`, `src/hanzi.js`, `src/games_zh.js` tracing stroke data; `src/challenge.js` level challenges
 - `src/games_street.js` the street hub (`go('street')`), star bank and shops; `src/money.js` (pure) shop prices and coins on the counter; save keys `S.coins`, `S.toys`, `S.gift`
 - `src/chart.js` star chart logic (jobs, wishes, streaks, badges; shares `S.stars`), `src/chartui.js` its page; `src/stories.js` shelf books, `src/bookui.js` the reader; `src/videos.js` video shop logic (5 stars a video, YouTube links only), `src/videoui.js` the shop and TV pages
+- `olares/bolo/` Olares app chart (nginx serves the built `index.html` from a ConfigMap); `npm run olares` packages it to `dist/bolo-<version>.tgz`. Bump `Chart.yaml` version and `OlaresManifest.yaml` metadata.version together.
 - `src/bolo.js` the pet; `src/chars/` Chinese character stroke data; `src/world.js` the room; `src/gfx.js` models and outfits; `src/audio.js` synthesised sounds
 - `window.__app` exposes `go`, `app.S` etc. for tests
 

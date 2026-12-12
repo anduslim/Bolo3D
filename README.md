@@ -60,3 +60,7 @@ The key button on the learning pages and the map opens a "Grown-ups only" keypad
 ## Pull requests and reviews
 
 Every change goes through a pull request into `main`. CI runs the checks, and Factory Droid reviews the code and security of each PR automatically. Comment `@droid review` on a PR to ask for another review. Droid needs a `FACTORY_API_KEY` repository secret.
+
+## Run it on Olares
+
+`npm run olares` builds `dist/bolo-<version>.tgz`, an Olares app package. See [olares/bolo/README.md](olares/bolo/README.md) to install it with `olares-cli`.
