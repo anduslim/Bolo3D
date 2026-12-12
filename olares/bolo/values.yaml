@@ -1,0 +1,3 @@
+workloads:
+  bolo:
+    replicaCount: 1

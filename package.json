@@ -6,7 +6,8 @@
     "build": "node tools/build.mjs",
     "test": "node --test tests/data.test.mjs",
     "test:browser": "node --test --test-concurrency=1 tests/browser.test.mjs",
-    "check": "npm run build && npm test && npm run test:browser"
+    "check": "npm run build && npm test && npm run test:browser",
+    "olares": "node tools/build.mjs && node tools/olares.mjs"
   },
   "keywords": [],
   "author": "",
