@@ -5,6 +5,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { SUBJECTS, TOPIC, LEVELS, buildActs, levelOpen } from '../src/curriculum.js';
 import { LATIN, LETTER_HINT } from '../src/letters.js';
 import { shopPlan, purse } from '../src/money.js';
+import * as CH from '../src/chart.js';
+import { BOOKS } from '../src/stories.js';
 import { pinHash, pinOk, grownUpSum, unlocked, wrongTry, waitLeft } from '../src/pin.js';
 
 const src = f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
@@ -120,4 +122,39 @@ test('shop prices are always payable with the coins on the counter', () => {
     }
     if (!toys && coins >= 1) assert.ok(plan.length >= 1); if (toys && coins >= 6) assert.ok(plan.length >= 1);
   }
+});
+
+test('the star chart gives, takes back and spends the same stars as the rest of the app', () => {
+  const S = { stars: 3 }; const C = CH.ensure(S);
+  assert.ok(C.jobs.length >= 5 && C.wishes.length >= 3);
+  const mon = new Date(2026, 11, 7), days = CH.weekDays(new Date(2026, 11, 10));
+  assert.equal(days.length, 7); assert.equal(days[0].key, CH.dayKey(mon)); assert.equal(days[0].wd, 'M');
+  const j = C.jobs[0];
+  assert.equal(CH.give(S, j.id, days[0].key), j.n); assert.equal(S.stars, 3 + j.n);
+  assert.equal(CH.give(S, j.id, days[0].key), 0, 'one star per job per day');
+  assert.equal(CH.takeBack(S, j.id, days[0].key), j.n); assert.equal(S.stars, 3);
+  S.stars = 0; CH.give(S, j.id, days[0].key); S.stars = 0;
+  CH.takeBack(S, j.id, days[0].key); assert.equal(S.stars, 0, 'never below zero');
+  const w = C.wishes[0]; S.stars = w.n - 1;
+  assert.equal(CH.redeem(S, w.id), null, 'not enough stars');
+  S.stars = w.n; const g = CH.redeem(S, w.id); assert.ok(g && !g.done); assert.equal(S.stars, 0);
+  assert.ok(CH.handOver(S, g.id)); assert.ok(C.got[0].done);
+  const it = CH.addItem(S, 'job', '  Feed the fish  ', '🐟', 9); assert.equal(it.t, 'Feed the fish'); assert.ok(it.n >= 1 && it.n <= 5 && Number.isInteger(it.n));
+  assert.equal(CH.addItem(S, 'wish', '   '), null);
+  CH.setValue(S, 'wish', w.id, 500); assert.equal(C.wishes[0].n, 99);
+  assert.ok(CH.removeItem(S, 'job', it.id));
+});
+
+test('star chart streaks and badges', () => {
+  const S = { stars: 0 }; const C = CH.ensure(S); const today = new Date(2026, 11, 12);
+  for (let i = 0; i < 3; i++) { const d = new Date(2026, 11, 12 - i); CH.give(S, C.jobs[0].id, CH.dayKey(d)); }
+  assert.deepEqual(CH.streak(C, today), { now: 3, best: 3 });
+  const got = CH.checkBadges(S).map(b => b.id);
+  assert.ok(got.includes('first') && got.includes('roll'));
+  assert.deepEqual(CH.checkBadges(S), [], 'a badge is only won once');
+});
+
+test('every shelf book has a title and short pages to read', () => {
+  assert.equal(BOOKS.length, 4);
+  for (const b of BOOKS) { assert.ok(b.t); assert.ok(b.pages.length >= 3); for (const [pic, txt] of b.pages) { assert.ok(pic && txt); assert.ok(txt.length <= 70, `long page: ${txt}`); } }
 });
