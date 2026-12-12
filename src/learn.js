@@ -45,7 +45,7 @@ export class Hub extends Game {
 }
 
 const done = id => app.S.done[id] !== undefined;
-export function topicProgress(tp) { const n = tp.ids.length, d = tp.ids.filter(done).length, stars = tp.ids.reduce((s, id) => s + (app.S.done[id] || 0), 0); return { n, d, stars, max: n * 3, badge: tp.lv ? tp.lv.some(u => done(u.id + '.c')) : (tp.ch && done(tp.id + '.c')) }; }
+export function topicProgress(tp) { const n = tp.ids.length, d = tp.ids.filter(done).length, stars = tp.ids.reduce((s, id) => s + (app.S.done[id] || 0), 0); return { n, d, stars, max: n * 3, badge: Array.isArray(tp.lv) ? tp.lv.some(u => done(u.id + '.c')) : (tp.ch && done(tp.id + '.c')) }; }
 const badgeCount = () => Object.keys(app.S.done).filter(k => /\.c$/.test(k)).length;
 const BACK = '<svg viewBox="0 0 48 48"><path d="M28 10L14 24l14 14" fill="none" stroke="#5b5a7a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const STAR = '<svg viewBox="0 0 48 48"><path d="M24 4l5.6 12.8 13.9 1.2-10.6 9.2 3.2 13.6L24 33.6 11.9 40.8l3.2-13.6L4.5 18l13.9-1.2z" stroke-width="3" stroke-linejoin="round"/></svg>';
@@ -55,11 +55,13 @@ export const LEARN = {
   view: 'subjects', sub: null, topic: null, said: {},
   show(v = {}) {
     Object.assign(this, v); const el = $('#learn'); el.dataset.view = this.view;
+    // a path (easy, medium or hard) belongs to its topic page
+    if (this.topic && TOPIC[this.topic] && TOPIC[this.topic].parent) this.topic = TOPIC[this.topic].parent;
     if (this.view === 'subjects') el.innerHTML = this.subjects();
     else if (this.view === 'subject') el.innerHTML = this.subject(SUBJ[this.sub]);
     else el.innerHTML = this.topicPage(TOPIC[this.topic]);
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { sfx.click(); const [k, v2] = b.dataset.go.split(':'); this.nav(k, v2); });
-    const line = { subjects: 'What shall we learn today?', subject: SUBJ[this.sub] && `Let's learn ${SUBJ[this.sub].name.replace(/[^A-Za-z ]/g, '').trim()}! Pick a topic.`, topic: TOPIC[this.topic] && (TOPIC[this.topic].lv ? `${TOPIC[this.topic].name}. Easy, medium, then hard. Tap the arrow to start.` : `${TOPIC[this.topic].name}. Tap the arrow to start.`) }[this.view];
+    const line = { subjects: 'What shall we learn today?', subject: SUBJ[this.sub] && `Let's learn ${SUBJ[this.sub].name.replace(/[^A-Za-z ]/g, '').trim()}! Pick a topic.`, topic: TOPIC[this.topic] && (Array.isArray(TOPIC[this.topic].lv) ? `${TOPIC[this.topic].name}. Easy, medium, then hard. Tap the arrow to start.` : `${TOPIC[this.topic].name}. Tap the arrow to start.`) }[this.view];
     if (line) say(line, { cap: '' }).catch(() => { });
     app.pet.wave = 1.2;
   },
@@ -88,7 +90,7 @@ export const LEARN = {
     }).join('') + `</div>`;
   },
   topicPage(t) {
-    if (t.lv) return this.levelPage(t);
+    if (Array.isArray(t.lv)) return this.levelPage(t);
     const s = SUBJ[t.sub]; const p = topicProgress(t); const na = t.acts.length;
     const steps = t.ids.map(id => { const a = ACT[id]; const st = app.S.done[id]; return `<li class="${st !== undefined ? 'ok' : ''}"><img src="${thumb(a.icon, s.col)}" alt=""><span>${a.challenge ? 'Challenge' : pn(a.t)}</span><em>${[0, 1, 2].map(k => `<i class="${st > k ? 'on' : ''}">${STAR}</i>`).join('')}</em></li>`; }).join('');
     return this.head(s.name, 'sub:' + s.id, s.col) + `<div class="tpage" style="--c:${s.col};--d:${s.dark}"><div class="big"><img src="${thumb(t.icon, s.col)}" alt=""></div><div class="info"><h2>${t.name}</h2><p>${t.goal}</p><div class="tags"><span>${s.name}</span><span>Age 4 to 5</span><span>${na} activities${t.ch ? ' and 1 challenge' : ''}</span></div><ol>${steps}</ol></div><button class="goarrow" data-go="start:${t.id}" aria-label="Start"><svg viewBox="0 0 48 48"><path d="M18 11l15 13-15 13" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`;

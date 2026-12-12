@@ -373,7 +373,12 @@ async function go(where, arg) {
   if (busy) return; busy = true;
   app.token++; stopTalk(); purr(false); $('#win').classList.remove('show');
   if (app.cur && app.cur.exit) app.cur.exit();
-  await fadeSwap(() => {
+  await fadeSwap(() => { try { swapTo(where, arg); } catch (e) { console.error(e); app.cur = ROOM; ROOM.enter(); setUI('room'); } });
+  busy = false;
+}
+// never leave the screen stuck on the fade: if a scene fails to open, go home to the room
+function swapTo(where, arg) {
+  {
     if (where === 'room') { app.cur = ROOM; ROOM.enter(); setUI('room'); }
     else if (where === 'map') { app.cur = MAP; MAP.enter(arg); setUI('map'); }
     else if (where === 'street') { app.cur = STREET; STREET.enter(); setUI('street'); }
@@ -386,9 +391,8 @@ async function go(where, arg) {
       setRounds(0, def.rounds || 0);
       runGame(g);
     }
-    resize(); if (app.cur.cam) { camera.position.copy(app.cur.cam.pos); app.camLook = app.cur.cam.look.clone(); camera.lookAt(app.camLook); }
-  });
-  busy = false;
+  }
+  resize(); if (app.cur.cam) { camera.position.copy(app.cur.cam.pos); app.camLook = app.cur.cam.look.clone(); camera.lookAt(app.camLook); }
 }
 app.go = go;
 function setRounds(n, of) { const r = $('#gRounds'); r.innerHTML = Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); }

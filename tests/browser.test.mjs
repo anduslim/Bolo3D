@@ -92,6 +92,12 @@ for (const [w, h] of [[742, 295], [844, 390]]) {
     };
     await check('room', '#side .rb, #dock .rb');
     await page.screenshot({ path: OUT + `phone-${w}x${h}-room.png` });
+    // a path's home button goes back to its topic page (this once left a purple screen)
+    await page.evaluate(() => window.__app.go('map', 'ma1e')); await sl(2200);
+    await page.click('#mHome'); await sl(2200);
+    assert.equal(await page.evaluate(() => document.body.dataset.mode), 'learn', 'home from a path opens the topic page');
+    for (let i = 0; i < 20 && await page.evaluate(() => document.body.dataset.mode) !== 'room'; i++) { await page.evaluate(() => window.__app.go('room')); await sl(400); }
+    await sl(1200);
     // the street outside, the bank and a shop
     // tap the front door: the pet walks over, opens it and goes out
     const dp = await page.evaluate(() => { const A = window.__app; const v = A.world.doorPos.clone(); v.y = 1.0; v.z += 0.1; v.project(A.camera); const r = A.renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; });
