@@ -93,7 +93,12 @@ for (const [w, h] of [[742, 295], [844, 390]]) {
     await check('room', '#side .rb, #dock .rb');
     await page.screenshot({ path: OUT + `phone-${w}x${h}-room.png` });
     // the street outside, the bank and a shop
-    await page.evaluate(() => window.__app.go('street')); await sl(2500);
+    // tap the front door: the pet walks over, opens it and goes out
+    const dp = await page.evaluate(() => { const A = window.__app; const v = A.world.doorPos.clone(); v.y = 1.0; v.z += 0.1; v.project(A.camera); const r = A.renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; });
+    assert.ok(dp.x > 0 && dp.x < w - 64 && dp.y > 0 && dp.y < h, `door on screen at ${w}x${h}: ${dp.x},${dp.y}`);
+    await page.mouse.click(dp.x, dp.y);
+    for (let i = 0; i < 40 && await page.evaluate(() => document.body.dataset.mode) !== 'street'; i++) await sl(250);
+    await sl(1500);
     assert.equal(await page.evaluate(() => document.body.dataset.mode), 'street');
     await check('street', '#shud .rb');
     await page.screenshot({ path: OUT + `phone-${w}x${h}-street.png` });

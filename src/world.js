@@ -162,6 +162,31 @@ export class World {
     shadowAllW(wg);
     const wHit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 1.0), new THREE.MeshBasicMaterial({ visible: false })); wHit.position.y = 1.3; wHit.name = 'wardrobe'; wg.add(wHit); this.pickables.push(wHit);
     this.wOpen = 0; this.wOpenT = 0;
+    // front door on the right: tap it and the pet opens it and goes out to the street
+    const dg = new THREE.Group(); dg.position.set(4.45, 0, -2.97); S.add(dg); this.doorG = dg; this.doorPos = V(4.45, 0, -2.97);
+    const DW = 1.3, DH = 2.55;
+    const outside = new THREE.Mesh(new THREE.PlaneGeometry(DW, DH), new THREE.MeshBasicMaterial({ map: canvasTex(256, 512, (x, w, h) => {
+      const g = x.createLinearGradient(0, 0, 0, h * 0.6); g.addColorStop(0, '#7cc7ff'); g.addColorStop(1, '#d8f0ff'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#fff3a8'; x.beginPath(); x.arc(w * 0.75, h * 0.14, 26, 0, 7); x.fill();
+      x.fillStyle = '#ffffff'; [[0.25, 0.2], [0.45, 0.28]].forEach(([a, b]) => { x.beginPath(); x.arc(w * a, h * b, 20, 0, 7); x.arc(w * a + 24, h * b - 6, 24, 0, 7); x.arc(w * a + 48, h * b, 18, 0, 7); x.fill(); });
+      x.fillStyle = '#ffb3cf'; x.fillRect(w * 0.05, h * 0.38, w * 0.4, h * 0.24); x.fillStyle = '#ff5c8a'; x.fillRect(w * 0.02, h * 0.35, w * 0.46, h * 0.05);
+      x.fillStyle = '#8fb8ff'; x.fillRect(w * 0.55, h * 0.4, w * 0.42, h * 0.22); x.fillStyle = '#2f5fb8'; x.fillRect(w * 0.52, h * 0.37, w * 0.48, h * 0.05);
+      x.fillStyle = '#9be07a'; x.fillRect(0, h * 0.62, w, h * 0.38);
+      x.fillStyle = '#e6e1d6'; x.beginPath(); x.moveTo(w * 0.35, h * 0.62); x.lineTo(w * 0.65, h * 0.62); x.lineTo(w * 0.95, h); x.lineTo(w * 0.05, h); x.fill();
+    }) }));
+    outside.position.set(0, DH / 2, 0.005); dg.add(outside);
+    const frameMat = toon(0xffffff, { rim: 0.2 });
+    [[-DW / 2 - 0.08, DH / 2 + 0.04, 0.16, DH + 0.08], [DW / 2 + 0.08, DH / 2 + 0.04, 0.16, DH + 0.08], [0, DH + 0.08, DW + 0.32, 0.16]].forEach(([x, y, w, h]) => { const f = withOutline(new THREE.BoxGeometry(w, h, 0.14), frameMat, 0x7aa8c8, 0.012); f.position.set(x, y, 0.05); dg.add(f); });
+    const step = withOutline(new THREE.BoxGeometry(DW + 0.4, 0.06, 0.4), toon(0x9fd0f2), 0x5b8fb8, 0.01); step.position.set(0, 0.03, 0.2); dg.add(step);
+    const hinge = new THREE.Group(); hinge.position.set(-DW / 2, 0, 0.04); dg.add(hinge); this.doorHinge = hinge;
+    const panel = withOutline(new RoundedBoxGeometry(DW, DH, 0.08, 2, 0.03), toon(0x3dbe9a, { rim: 0.25 }), 0x1a6f58, 0.016); panel.position.set(DW / 2, DH / 2, 0); hinge.add(panel);
+    [[0.62, 0.55], [0.62, 1.15]].forEach(([y, h], i) => { const ip = withOutline(new RoundedBoxGeometry(DW * 0.66, i ? 0.62 : 0.9, 0.04, 2, 0.02), toon(0x5fd6b3, { rim: 0.2 }), 0x1a6f58, 0.01); ip.position.set(DW / 2, i ? 1.65 : 0.72, 0.05); hinge.add(ip); });
+    const pw = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), new THREE.MeshBasicMaterial({ color: 0xbfe8ff })); pw.position.set(DW / 2, 2.2, 0.05); hinge.add(pw);
+    const knob = withOutline(new THREE.SphereGeometry(0.075, 14, 10), toon(0xffd23f, { rim: 0.6 }), 0x9a6b00, 0.01); knob.position.set(DW - 0.17, 1.12, 0.1); hinge.add(knob);
+    const mat = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32), new THREE.MeshToonMaterial({ color: 0xff8a3d })); mat.rotation.x = -Math.PI / 2; mat.scale.y = 0.55; mat.position.set(0, 0.012, 0.75); dg.add(mat);
+    shadowAllW(dg); outside.castShadow = false; outside.receiveShadow = false;
+    const dHit = new THREE.Mesh(new THREE.BoxGeometry(DW + 0.4, DH + 0.3, 0.6), new THREE.MeshBasicMaterial({ visible: false })); dHit.position.set(0, DH / 2, 0.2); dHit.name = 'door'; dg.add(dHit); this.pickables.push(dHit);
+    this.doorOpen = 0; this.doorOpenT = 0;
     // wall calendar: tap it to see what was done each day
     this.calCanvas = document.createElement('canvas'); this.calCanvas.width = 256; this.calCanvas.height = 300;
     this.calTex = new THREE.CanvasTexture(this.calCanvas); this.calTex.colorSpace = THREE.SRGBColorSpace; this.calTex.anisotropy = 4;
@@ -231,6 +256,7 @@ export class World {
     this.wallMat.color.setRGB(1 - n * 0.55, 1 - n * 0.55, 1 - n * 0.35);
     this.shelfStar.rotation.y = t * 0.8;
     if (this.wDoors) { this.wOpen += (this.wOpenT - this.wOpen) * (1 - Math.exp(-dt * 6)); this.wDoors.forEach((p, i) => { p.rotation.y = (i ? 1 : -1) * this.wOpen * 1.6; }); }
+    if (this.doorHinge) { this.doorOpen += (this.doorOpenT - this.doorOpen) * (1 - Math.exp(-dt * 4)); this.doorHinge.rotation.y = this.doorOpen * 1.7; }
     this.foods.forEach(f => f.update(dt, t, this, pet));
     this.ball.update(dt, this, pet);
     this.fx.update(dt);

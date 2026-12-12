@@ -93,6 +93,7 @@ function roomDown(e) {
     else if (n === 'lamp') { toggleNight(); ptr.kind = 'none'; }
     else if (n === 'wardrobe') { audioInit(); hint.did('wardrobe'); sfx.click(); world.openWardrobe(); setTimeout(() => go('D1', 'room'), 450); ptr.kind = 'none'; }
     else if (n === 'window') { audioInit(); sfx.click(); lookOutWindow(); ptr.kind = 'none'; }
+    else if (n === 'door') { audioInit(); sfx.click(); goOutside(); ptr.kind = 'none'; }
     else if (n === 'calendar') { audioInit(); sfx.click(); openCal(); ptr.kind = 'none'; }
     else if (n === 'bed') { audioInit(); if (world.nightT < 0.5) toggleNight(); else goToBed(); ptr.kind = 'none'; }
   } else { ptr.kind = 'look'; }
@@ -208,6 +209,24 @@ async function lookOutWindow() {
   pet.say(snd); if (snd === 'happy' || snd === 'giggle') pet.cheer(0.7);
   say(line).catch(() => { });
   winBusy = false;
+}
+let outRun = 0;
+async function goOutside() {
+  const run = ++outRun; if (busy || pet.mode === 'held') return;
+  if (pet.sleeping) { pet.wake(); world.blanket.visible = false; }
+  const D = world.doorPos, B0 = world.bounds.slice();
+  world.bounds = [B0[0], D.x + 0.2, D.z + 0.5, B0[3]]; // let the pet reach the doorway
+  const hop = (x, z) => new Promise(r => { pet.hopTo(x, z, 3.4); const t0 = performance.now(); const k = () => { if (run !== outRun || (pet.grounded && pet.mode === 'idle' && performance.now() - t0 > 250) || performance.now() - t0 > 3000) r(); else requestAnimationFrame(k); }; k(); });
+  try {
+    if (Math.hypot(pet.pos.x - D.x, pet.pos.z - (D.z + 1.3)) > 0.5) { if (D.x - pet.pos.x > 2.6) await hop((pet.pos.x + D.x) / 2, -0.4); await hop(D.x - 0.1, D.z + 1.3); }
+    if (run !== outRun || pet.mode === 'held') return;
+    pet.gazeYaw = Math.PI; pet.look.set(D.x, 1.2, D.z - 2); pet.wave = 1.2;
+    await new Promise(r => setTimeout(r, 300)); sfx.pop(); world.doorOpenT = 1;
+    await new Promise(r => setTimeout(r, 900)); if (run !== outRun) return;
+    pet.say('whee'); await hop(D.x, D.z + 0.55);
+    if (run !== outRun) return;
+    pet.gazeYaw = null; await go('street');
+  } finally { world.bounds = B0; setTimeout(() => { world.doorOpenT = 0; }, 400); }
 }
 let evolving = false;
 async function evolve(toStage) {
@@ -412,7 +431,6 @@ $('#gHome').onclick = () => { sfx.click(); go(app.cur.from || 'map'); };
 $('#gAgain').onclick = () => { sfx.click(); sayAgain(); };
 $('#mPar').innerHTML = KEY; $('#mPar').onclick = () => openParents({ map: app.cur && app.cur.topic, refresh: () => { if (app.cur && app.cur.build) app.cur.build(); } });
 $('#mHome').onclick = () => { sfx.click(); go('learn', app.topic ? { view: 'topic', topic: app.topic } : { view: 'subjects' }); };
-$('#bOut').onclick = () => { audioInit(); sfx.click(); go('street'); };
 $('#sHome').onclick = () => { sfx.click(); go('room'); };
 $('#bMap').onclick = () => { audioInit(); sfx.click(); go('learn', { view: 'subjects' }); };
 document.querySelectorAll('[data-care]').forEach(b => b.onclick = () => { audioInit(); sfx.click(); go(b.dataset.care, 'room'); });
