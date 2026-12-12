@@ -12,8 +12,8 @@ npm run olares     # writes dist/bolo-<version>.tgz
 Install it on your Olares with `olares-cli` (signed in to your Olares):
 
 ```bash
-olares-cli market upload dist/bolo-1.0.0.tgz
-olares-cli market install bolo -s upload --version 1.0.0
+olares-cli market upload dist/bolo-1.1.0.tgz
+olares-cli market install bolo -s upload --version 1.1.0
 ```
 
 To ship a new build, bump `version` in `Chart.yaml` and `metadata.version` (and `spec.versionName`)

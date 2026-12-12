@@ -44,6 +44,8 @@ jobs:
         run: npm test
       - if: steps.v.outputs.skip != '1'
         run: npm run test:browser
+      - if: steps.v.outputs.skip != '1'
+        run: node tools/olares.mjs
       - name: Publish the release
         if: steps.v.outputs.skip != '1'
         env:
@@ -51,6 +53,6 @@ jobs:
           TAG: ${{ steps.v.outputs.tag }}
         run: |
           cp index.html "bolo3d-${TAG}.html"
-          gh release create "$TAG" "bolo3d-${TAG}.html" index.html \
+          gh release create "$TAG" "bolo3d-${TAG}.html" index.html dist/bolo-*.tgz \
             --target "$GITHUB_SHA" --title "Bolo 3D $TAG" --generate-notes \
             --notes-file .github/release-notes.md
