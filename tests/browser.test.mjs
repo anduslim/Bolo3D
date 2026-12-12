@@ -98,6 +98,22 @@ for (const [w, h] of [[742, 295], [844, 390]]) {
     assert.equal(await page.evaluate(() => document.body.dataset.mode), 'learn', 'home from a path opens the topic page');
     for (let i = 0; i < 20 && await page.evaluate(() => document.body.dataset.mode) !== 'room'; i++) { await page.evaluate(() => window.__app.go('room')); await sl(400); }
     await sl(1200);
+    // the star chart on the wall: the pet walks over and the chart page opens
+    const onScreen = name => page.evaluate(n => { const A = window.__app; const o = n === 'chart' ? A.world.chartG : A.world.books[0]; const v = o.getWorldPosition(o.position.clone()); v.project(A.camera); const r = A.renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }, name);
+    const cp = await onScreen('chart'); await page.mouse.click(cp.x, cp.y);
+    await page.waitForSelector('#chart.show', { timeout: 8000 }); await sl(600);
+    const sizes = label => page.$$eval('#chart .chb button', els => els.map(e => { const r = e.getBoundingClientRect(); return [e.className, r.width, r.height, r.right]; })).then(bs => { assert.ok(bs.length, label); for (const [c, bw, bh, br] of bs) { assert.ok(bw >= 38 && bh >= 38, `${label}: ${c} is only ${bw.toFixed(0)}x${bh.toFixed(0)}px`); assert.ok(br <= w - 40, `${label}: ${c} runs under the corner button`); } });
+    await check('star chart', '#chart .chd button'); await sizes('good jobs');
+    await page.click('#chart .tab[data-t="wishes"]'); await sl(400); await sizes('wishes');
+    await page.click('#chart .tab[data-t="jobs"]'); await sl(300);
+    await page.screenshot({ path: OUT + `phone-${w}x${h}-chart.png` });
+    await page.click('#chBack'); await sl(1500);
+    // a book on the shelf: the pet takes it down and reads it
+    const bp = await onScreen('book'); await page.mouse.click(bp.x, bp.y);
+    await page.waitForSelector('#book.show', { timeout: 8000 }); await sl(600);
+    await check('book', '#book button');
+    await page.screenshot({ path: OUT + `phone-${w}x${h}-book.png` });
+    await page.click('#bkBack'); await sl(1500);
     // the street outside, the bank and a shop
     // tap the front door: the pet walks over, opens it and goes out
     const dp = await page.evaluate(() => { const A = window.__app; const v = A.world.doorPos.clone(); v.y = 1.0; v.z += 0.1; v.project(A.camera); const r = A.renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; });

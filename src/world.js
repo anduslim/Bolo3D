@@ -123,6 +123,9 @@ export class World {
     for (let i = 0; i < 4; i++) {
       const b = withOutline(new THREE.BoxGeometry(0.28, 0.55 + (i % 2) * 0.15, 0.35), toon(toyCols[i]), 0x333355, 0.012);
       b.position.set(1.3 + i * 0.32, 3.26 + (0.55 + (i % 2) * 0.15) / 2, -2.72); S.add(b);
+      // each book can be tapped and read by the pet
+      const bh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.5), new THREE.MeshBasicMaterial({ visible: false })); bh.name = 'book'; bh.userData.i = i; b.add(bh); this.pickables.push(bh);
+      (this.books = this.books || []).push(b); b.userData.col = toyCols[i];
     }
     const ts = withOutline(starGeo(0.22, 0.08), toon(0xffd23f), 0x9a6b00, 0.012); ts.position.set(2.9, 3.6, -2.7); S.add(ts); this.shelfStar = ts;
 
@@ -190,12 +193,21 @@ export class World {
     // wall calendar: tap it to see what was done each day
     this.calCanvas = document.createElement('canvas'); this.calCanvas.width = 256; this.calCanvas.height = 300;
     this.calTex = new THREE.CanvasTexture(this.calCanvas); this.calTex.colorSpace = THREE.SRGBColorSpace; this.calTex.anisotropy = 4;
-    const cg = new THREE.Group(); cg.position.set(0.1, 2.85, -2.9); S.add(cg); this.calG = cg;
+    const cg = new THREE.Group(); cg.position.set(-3.75, 2.15, -2.9); S.add(cg); this.calG = cg;
     const cb = withOutline(new RoundedBoxGeometry(0.86, 1.0, 0.05, 2, 0.04), toon(0xffffff), 0x7aa8c8, 0.012); cg.add(cb);
     const cp = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.94), new THREE.MeshBasicMaterial({ map: this.calTex })); cp.position.z = 0.03; cg.add(cp);
     const pin = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), toon(0xe8473b)); pin.position.set(0, 0.5, 0.04); cg.add(pin);
     const cHit = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.2), new THREE.MeshBasicMaterial({ visible: false })); cHit.position.z = 0.06; cHit.name = 'calendar'; cg.add(cHit); this.pickables.push(cHit);
     this.drawCalendar({});
+    // good behaviour chart on the left wall: tap it to open the star chart
+    this.chartCanvas = document.createElement('canvas'); this.chartCanvas.width = 320; this.chartCanvas.height = 384;
+    this.chartTex = new THREE.CanvasTexture(this.chartCanvas); this.chartTex.colorSpace = THREE.SRGBColorSpace; this.chartTex.anisotropy = 4;
+    const hg = new THREE.Group(); hg.position.set(0.17, 2.72, -2.92); S.add(hg); this.chartG = hg; this.chartPos = V(0.17, 0, -2.92);
+    const hb = withOutline(new RoundedBoxGeometry(1.16, 1.38, 0.05, 2, 0.05), toon(0xffe7a8), 0xc98a00, 0.012); hg.add(hb);
+    const hp = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.26), new THREE.MeshBasicMaterial({ map: this.chartTex })); hp.position.z = 0.03; hg.add(hp);
+    [-0.42, 0.42].forEach(px => { const tp = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), toon(0x2f7df6)); tp.position.set(px * 1.05, 0.63, 0.04); hg.add(tp); });
+    const hHit = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.55), new THREE.MeshBasicMaterial({ visible: false })); hHit.position.z = 0.06; hHit.name = 'chart'; hg.add(hHit); this.pickables.push(hHit);
+    this.drawChart(null);
 
     // lamp (tap to make it night)
     const lampG = new THREE.Group(); lampG.position.set(2.75, 0, -2.2);
@@ -227,6 +239,24 @@ export class World {
   setNight(on) { this.nightT = on ? 1 : 0; }
   setWeather(k) { this.weather = k; const W = { sunny: [0, 0, 0, 0], cloudy: [1, 0, 0, 0], rainy: [1, 1, 0, 0], snowy: [0.8, 0, 1, 0], rainbow: [0.15, 0, 0, 1] }[k] || [0, 0, 0, 0]; this.wxT = W; }
   openWardrobe() { this.wOpenT = 1; setTimeout(() => { this.wOpenT = 0; }, 1500); }
+  // the wall chart shows this week's stamped stars, one row per good job
+  drawChart(C) {
+    const x = this.chartCanvas.getContext('2d'), W = 320, H = 384;
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); x.fillStyle = '#ff5c8a'; x.fillRect(0, 0, W, 64);
+    x.fillStyle = '#fff'; x.font = '800 38px "Baloo 2", system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Star chart', W / 2, 36);
+    const jobs = (C && C.jobs || []).slice(0, 7), rows = Math.max(5, jobs.length), rh = Math.min(42, 300 / rows), x0 = 62, cw = 36;
+    const m0 = new Date(); m0.setDate(m0.getDate() - ((m0.getDay() + 6) % 7));
+    const keys = Array.from({ length: 7 }, (_, i) => { const d = new Date(m0); d.setDate(m0.getDate() + i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+    x.font = '700 18px "Baloo 2", system-ui'; x.fillStyle = '#8a8fa8'; 'MTWTFSS'.split('').forEach((c, i) => x.fillText(c, x0 + i * cw + cw / 2, 82));
+    const star = (cx, cy, r) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } x.closePath(); x.fillStyle = '#ffd23f'; x.fill(); x.strokeStyle = '#c98a00'; x.lineWidth = 2; x.stroke(); };
+    for (let r = 0; r < rows; r++) {
+      const cy = 100 + r * rh + rh / 2, j = jobs[r];
+      x.strokeStyle = '#eef0f7'; x.lineWidth = 2; x.beginPath(); x.moveTo(10, cy + rh / 2); x.lineTo(W - 10, cy + rh / 2); x.stroke();
+      if (j) { x.font = `${Math.round(rh * 0.7)}px "Noto Color Emoji", "Apple Color Emoji", sans-serif`; x.fillText(j.ic, 34, cy + 2); }
+      for (let i = 0; i < 7; i++) if (j && C.marks[keys[i]] && C.marks[keys[i]][j.id]) star(x0 + i * cw + cw / 2, cy, rh * 0.45);
+    }
+    this.chartTex.needsUpdate = true;
+  }
   drawCalendar(log) {
     const x = this.calCanvas.getContext('2d'), W = 256, Hh = 300, d = new Date();
     const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];

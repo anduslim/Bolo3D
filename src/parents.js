@@ -32,6 +32,9 @@ export function openParents(ctx = {}) {
   if (!app.S.pinH) ask('set'); else mode('enter');
   el().classList.add('show'); el().dataset.mode = st.mode;
 }
+// a grown-up check for one action (like giving a star): PIN, then run onOk instead of the menu
+export function grownUp(onOk, why) { openParents({ onOk, why }); if (why && st.mode === 'enter') $('#pinMsg').innerHTML = why; }
+function pass() { const f = st.ctx && st.ctx.onOk; if (!f) return false; st.ctx = null; close(); f(); return true; }
 function close() { clearInterval(st.timer); el().classList.remove('show'); }
 function ask(why) { st.why = why; st.sum = grownUpSum(); mode('ask'); }
 
@@ -72,9 +75,9 @@ function submit() {
   if (st.mode === 'ask') { if (!v) return; if (+v === st.sum.a) return mode('new'); st.sum = grownUpSum(); return shake(`Not quite. Try this one: <b>${st.sum.q} = ?</b>`); }
   if (v.length < 4) return;
   if (st.mode === 'new') { st.first = v; return mode('again'); }
-  if (st.mode === 'again') { if (v !== st.first) return mode('new', 'Those didn’t match. Choose a 4-digit PIN'); S.pinH = pinHash(v); app.save(); sfx.win && sfx.win(); return mode('menu', 'PIN saved.'); }
+  if (st.mode === 'again') { if (v !== st.first) return mode('new', 'Those didn’t match. Choose a 4-digit PIN'); S.pinH = pinHash(v); app.save(); sfx.win && sfx.win(); if (pass()) return; return mode('menu', 'PIN saved.'); }
   if (st.mode === 'enter') {
-    if (pinOk(S, v)) { st.gate = {}; return mode('menu'); }
+    if (pinOk(S, v)) { st.gate = {}; if (pass()) return; return mode('menu'); }
     wrongTry(st.gate, Date.now()); shake('That PIN isn’t right'); lockTick();
   }
 }

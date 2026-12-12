@@ -6,6 +6,9 @@ import { clamp, rnd } from './util.js';
 import { app, pn, say, ABORT, setRay as appRay, stopTalk, sayAgain, caption } from './app.js';
 import { outfit, OUTFITS, SLOT_DIR, REWARDS } from './gfx.js';
 import { openParents, KEY } from './parents.js';
+import { openChart } from './chartui.js';
+import { openBook, closeBook, bookOpen } from './bookui.js';
+import { ensure as ensureChart } from './chart.js';
 import { MapScene, ACT, ORDER } from './map.js';
 import { GAMES } from './games.js';
 import { Street } from './games_street.js';
@@ -64,6 +67,7 @@ export function wearOutfit() {
 }
 app.owned = owned;
 app.wearOutfit = wearOutfit; wearOutfit(); world.drawCalendar(S.log || {});
+ensureChart(S); app.redrawChart = () => { world.drawChart(S.chart); world.drawCalendar(S.log || {}); }; app.redrawChart();
 
 /* ---------------- input ---------------- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -94,6 +98,8 @@ function roomDown(e) {
     else if (n === 'wardrobe') { audioInit(); hint.did('wardrobe'); sfx.click(); world.openWardrobe(); setTimeout(() => go('D1', 'room'), 450); ptr.kind = 'none'; }
     else if (n === 'window') { audioInit(); sfx.click(); lookOutWindow(); ptr.kind = 'none'; }
     else if (n === 'door') { audioInit(); sfx.click(); goOutside(); ptr.kind = 'none'; }
+    else if (n === 'chart') { audioInit(); sfx.click(); goChart(); ptr.kind = 'none'; }
+    else if (n === 'book') { audioInit(); sfx.click(); readBook(hk.object.userData.i); ptr.kind = 'none'; }
     else if (n === 'calendar') { audioInit(); sfx.click(); openCal(); ptr.kind = 'none'; }
     else if (n === 'bed') { audioInit(); if (world.nightT < 0.5) toggleNight(); else goToBed(); ptr.kind = 'none'; }
   } else { ptr.kind = 'look'; }
@@ -210,13 +216,63 @@ async function lookOutWindow() {
   say(line).catch(() => { });
   winBusy = false;
 }
+// hop the pet to a spot, waiting for it to land first; tries again if a wander got in the way
+const waitFor = (ok, ms) => new Promise(r => { const t0 = performance.now(); const k = () => { if (ok() || performance.now() - t0 > ms) r(); else requestAnimationFrame(k); }; k(); });
+async function hopNear(x, z, alive) {
+  for (let i = 0; i < 3 && alive(); i++) {
+    if (Math.hypot(pet.pos.x - x, pet.pos.z - z) < 0.4) return;
+    await waitFor(() => pet.grounded && pet.mode !== 'held', 1500); if (!alive() || pet.mode === 'held') return;
+    pet.hopTo(x, z, 3.4); const t0 = performance.now();
+    await waitFor(() => !alive() || (pet.grounded && pet.mode === 'idle' && performance.now() - t0 > 250), 3000);
+  }
+}
+// walk over to the wall chart, look at it, then open the star chart page
+let chartRun = 0;
+async function goChart() {
+  const run = ++chartRun; if (busy || pet.mode === 'held') return;
+  if (pet.sleeping) { pet.wake(); world.blanket.visible = false; }
+  const P = world.chartPos, tx = P.x - 0.2, tz = -1.35;
+  await hopNear(tx, tz, () => run === chartRun);
+  if (run !== chartRun || pet.mode === 'held') return;
+  pet.gazeYaw = Math.PI * 0.9; pet.look.set(P.x, 2.4, P.z); pet.wave = 1.2;
+  await new Promise(r => setTimeout(r, 450)); if (run !== chartRun) return;
+  openChart(() => { pet.gazeYaw = null; pet.cheer && pet.cheer(0.6); });
+}
+// the pet hops under the shelf, the book flies down into its paws and opens, and the pet reads it aloud
+let bookRun = 0;
+function flyBook(b, to, ms) {
+  const from = b.position.clone(), r0 = b.rotation.y, r1 = to.y < from.y ? Math.PI * 0.5 : 0, t0 = performance.now();
+  return new Promise(r => { const k = () => { const t = Math.min(1, (performance.now() - t0) / ms), e = t * t * (3 - 2 * t);
+    b.position.lerpVectors(from, to, e); b.position.y += Math.sin(t * Math.PI) * 0.5; b.rotation.y = r0 + (r1 - r0) * e;
+    if (t < 1) requestAnimationFrame(k); else r(); }; k(); });
+}
+async function readBook(i) {
+  const run = ++bookRun; if (busy || pet.mode === 'held' || bookOpen()) return;
+  const b = world.books && world.books[i]; if (!b) return;
+  if (pet.sleeping) { pet.wake(); world.blanket.visible = false; }
+  if (!b.userData.home) b.userData.home = b.position.clone();
+  const H = b.userData.home;
+  await hopNear(H.x, -1.35, () => run === bookRun);
+  if (run !== bookRun || pet.mode === 'held') return;
+  pet.gazeYaw = Math.PI; pet.look.set(H.x, H.y, H.z); pet.wave = 1;
+  const c = pet.worldCenter();
+  await flyBook(b, V(c.x, c.y + 0.55, c.z + 0.75), 650);
+  if (run !== bookRun) { b.position.copy(H); b.rotation.y = 0; pet.gazeYaw = null; return; }
+  pet.look.set(c.x, c.y + 0.5, c.z + 2);
+  await new Promise(r => setTimeout(r, 250));
+  b.visible = false;
+  openBook(i, async () => {
+    b.visible = true; pet.gazeYaw = null; pet.cheer && pet.cheer(0.6); pet.idleT = 2.5;
+    await flyBook(b, H, 650); b.position.copy(H); b.rotation.y = 0;
+  });
+}
 let outRun = 0;
 async function goOutside() {
   const run = ++outRun; if (busy || pet.mode === 'held') return;
   if (pet.sleeping) { pet.wake(); world.blanket.visible = false; }
   const D = world.doorPos, B0 = world.bounds.slice();
   world.bounds = [B0[0], D.x + 0.2, D.z + 0.5, B0[3]]; // let the pet reach the doorway
-  const hop = (x, z) => new Promise(r => { pet.hopTo(x, z, 3.4); const t0 = performance.now(); const k = () => { if (run !== outRun || (pet.grounded && pet.mode === 'idle' && performance.now() - t0 > 250) || performance.now() - t0 > 3000) r(); else requestAnimationFrame(k); }; k(); });
+  const hop = (x, z) => hopNear(x, z, () => run === outRun);
   try {
     if (Math.hypot(pet.pos.x - D.x, pet.pos.z - (D.z + 1.3)) > 0.5) { if (D.x - pet.pos.x > 2.6) await hop((pet.pos.x + D.x) / 2, -0.4); await hop(D.x - 0.1, D.z + 1.3); }
     if (run !== outRun || pet.mode === 'held') return;
@@ -459,13 +515,14 @@ function drawCal() {
   $('#calGrid').querySelectorAll('button').forEach(b => b.onclick = () => { sfx.click(); cal.sel = b.dataset.k; drawCal(); });
   const L = S.log[cal.sel] || []; const [yy, mm, dd] = (cal.sel || today).split('-').map(Number);
   const title = cal.sel === today ? 'Today' : `${dd} ${MONTHS[mm - 1]}`;
-  if (!L.length) { $('#calDay').innerHTML = `<h3>${title}</h3><p>No games played on this day.</p>`; return; }
+  if (!L.length) { $('#calDay').innerHTML = `<h3>${title}</h3><p>Nothing done yet on this day.</p>`; return; }
   const stars = L.reduce((a, e) => a + (e.s || 0), 0);
-  $('#calDay').innerHTML = `<h3>${title}</h3><p>${L.length} game${L.length > 1 ? 's' : ''} and ${stars} star${stars === 1 ? '' : 's'}</p><ul>` + L.map(e => {
+  const ng = L.filter(e => !e.job).length, nj = L.length - ng, parts = [ng && `${ng} game${ng > 1 ? 's' : ''}`, nj && `${nj} good job${nj > 1 ? 's' : ''}`].filter(Boolean);
+  $('#calDay').innerHTML = `<h3>${title}</h3><p>${parts.join(', ')} and ${stars} star${stars === 1 ? '' : 's'}</p><ul>` + L.map(e => {
     const a = ACT[e.id] || {}; const tp = TOPIC[a.topic]; const lvl = tp && tp.lvName ? ` (${tp.lvName})` : '';
-    const where = a.challenge ? `${tp ? tp.name : ''}${lvl} challenge` : `${e.t}${tp ? ` · ${tp.name}${lvl}` : ''}`;
+    const where = e.job ? `Good job: ${e.t}` : a.challenge ? `${tp ? tp.name : ''}${lvl} challenge` : `${e.t}${tp ? ` · ${tp.name}${lvl}` : ''}`;
     const tm = new Date(e.at); const hh = tm.getHours(), mi = String(tm.getMinutes()).padStart(2, '0');
-    return `<li><b style="background:${a.col || '#ff5c8a'}"></b><span>${where}</span><em>${'★'.repeat(e.s || 0) || '·'} ${hh % 12 || 12}:${mi}${hh < 12 ? 'am' : 'pm'}</em></li>`;
+    return `<li><b style="background:${e.job ? '#ffd23f' : a.col || '#ff5c8a'}"></b><span>${where}</span><em>${'★'.repeat(e.s || 0) || '·'} ${hh % 12 || 12}:${mi}${hh < 12 ? 'am' : 'pm'}</em></li>`;
   }).join('') + '</ul>';
 }
 $('#calPrev').onclick = () => { sfx.click(); cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } cal.sel = null; drawCal(); };
