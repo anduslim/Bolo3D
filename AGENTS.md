@@ -33,4 +33,4 @@ A three.js learning app for a 4 to 5 year old: a 3D pet that levels up, with hab
 - New tracing shape: add strokes and one hint per stroke; tests check the counts match.
 
 ## PRs
-Small, focused changes. Run `npm run build && npm test` and the phone browser tests before asking for review, and include a 742x295 screenshot for UI changes.
+All changes go through a pull request into `main`; nobody pushes to `main` directly. CI must pass and Factory Droid reviews every PR automatically (`.github/workflows/droid-review.yml`); comment `@droid review` to ask again. Fix or answer each review comment before merge. Small, focused changes. Run `npm run build && npm test` and the phone browser tests before asking for review, and include a 742x295 screenshot for UI changes.

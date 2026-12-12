@@ -53,3 +53,7 @@ Chinese stroke data comes from the Make Me a Hanzi project (Arphic Public Licens
 ## Grown-ups PIN
 
 The key button on the learning pages and the map opens a "Grown-ups only" keypad. The first time, a grown-up answers a sum (like 15 × 9) and picks a 4-digit PIN. After that the PIN opens a menu to open a locked level, every stop on a path, or everything (levels, stops and outfits), lock it all again, or change the PIN. Three wrong PINs pause the keypad for 30 seconds, and "Forgot PIN?" asks a new sum. The PIN is stored on the device only, as a hash.
+
+## Pull requests and reviews
+
+Every change goes through a pull request into `main`. CI runs the checks, and Factory Droid reviews the code and security of each PR automatically. Comment `@droid review` on a PR to ask for another review. Droid needs a `FACTORY_API_KEY` repository secret.
