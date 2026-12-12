@@ -12,6 +12,7 @@ Everything runs in one web page (three.js), in landscape, on a phone, tablet or 
   - **Chinese 中文:** picture characters, counting 一 二 三 and brush writing with real stroke order.
   - **Habits and focus:** calm breathing, brushing teeth and bath time.
 - **Rewards:** stars, new outfits, and the pet evolves after Hard challenges.
+- **The street outside** (door button in the room): a star bank that swaps stars for coins one by one, a supermarket where you pay 1 to 5 coins by counting them onto the dish, and a toy shop where toys cost 6 to 10 and you count on from a 5 coin. Food goes to the pet; toys stay on the street.
 - **A calendar** of what was played each day. Progress is saved in the browser.
 
 All characters and art are original.

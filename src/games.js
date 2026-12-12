@@ -5,11 +5,13 @@ import { Check } from './challenge.js';
 import { Spot, Hunt, Steps, Pattern, Add, Sub, Tens, Size } from './games_math.js';
 import { Puzzle } from './games_verb.js';
 import { Zhpics, Lanterns, Brush } from './games_zh.js';
+import { Bank, Shop } from './games_street.js';
 export const GAMES = {
   bath: Bath, dress: Dress, pizza: Pizza, teeth: Teeth,
   count: Count, feed: Feed, more: More, shapes: Shapes,
   letters: Letters, safari: Safari, rocket: Rocket,
   breathe: Breathe, stars: Stars, check: Check,
   zhpics: Zhpics, lanterns: Lanterns, brush: Brush,
-  spot: Spot, hunt: Hunt, steps: Steps, pattern: Pattern, add: Add, sub: Sub, tens: Tens, size: Size, puzzle: Puzzle
+  spot: Spot, hunt: Hunt, steps: Steps, pattern: Pattern, add: Add, sub: Sub, tens: Tens, size: Size, puzzle: Puzzle,
+  bank: Bank, shop: Shop
 };

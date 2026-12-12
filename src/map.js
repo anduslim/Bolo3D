@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 
 export const AREA = {
   ma: { name: 'Maths', col: '#f2a900' }, en: { name: 'English', col: '#2f7df6' }, zh: { name: 'Chinese', col: '#e2412f' },
-  fo: { name: 'Focus', col: '#7c5cfa' }, ha: { name: 'Good habits', col: '#f26b3a' }, hf: { name: 'Habits and focus', col: '#7c5cfa' }, cp: { name: 'Checkpoint', col: '#3b2a8a' }, care: { name: 'Care', col: '#ff5c8a' }
+  fo: { name: 'Focus', col: '#7c5cfa' }, ha: { name: 'Good habits', col: '#f26b3a' }, hf: { name: 'Habits and focus', col: '#7c5cfa' }, cp: { name: 'Checkpoint', col: '#3b2a8a' }, care: { name: 'Care', col: '#ff5c8a' }, mo: { name: 'Money', col: '#1fa37a' }
 };
 export const ACT = {
   M1: { area: 'ma', t: 'Count to 5', s: 'count', rounds: 3, icon: 'apple' },
@@ -29,7 +29,10 @@ export const ACT = {
   CP2: { area: 'cp', t: 'Super checkpoint', s: 'check', rounds: 6, icon: 'castle', evolveTo: 2 },
   H2: { area: 'care', t: 'Bath time', s: 'bath', rounds: 0 },
   D1: { area: 'care', t: 'Dress up', s: 'dress', rounds: 0 },
-  P1: { area: 'care', t: 'Pizza party', s: 'pizza', rounds: 0 }
+  P1: { area: 'care', t: 'Pizza party', s: 'pizza', rounds: 0 },
+  BK1: { area: 'mo', t: 'Star bank', s: 'bank', rounds: 3, icon: 'star' },
+  SH1: { area: 'mo', t: 'Supermarket', s: 'shop', rounds: 3, icon: 'apple' },
+  SH2: { area: 'mo', t: 'Toy shop', s: 'shop', rounds: 3, icon: 'balloon', opt: { toys: true } }
 };
 Object.values(ACT).forEach(a => a.col = AREA[a.area].col);
 import { buildActs, TOPIC } from './curriculum.js';

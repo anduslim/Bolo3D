@@ -92,6 +92,18 @@ for (const [w, h] of [[742, 295], [844, 390]]) {
     };
     await check('room', '#side .rb, #dock .rb');
     await page.screenshot({ path: OUT + `phone-${w}x${h}-room.png` });
+    // the street outside, the bank and a shop
+    await page.evaluate(() => window.__app.go('street')); await sl(2500);
+    assert.equal(await page.evaluate(() => document.body.dataset.mode), 'street');
+    await check('street', '#shud .rb');
+    await page.screenshot({ path: OUT + `phone-${w}x${h}-street.png` });
+    for (const id of ['BK1', 'SH1', 'SH2']) {
+      await page.evaluate(id => window.__app.go(id, 'street'), id); await sl(2500);
+      assert.equal(await page.evaluate(() => document.body.dataset.mode), 'game', id);
+      await check(id, '#ghud button');
+      await page.screenshot({ path: OUT + `phone-${w}x${h}-${id}.png` });
+    }
+    await page.evaluate(() => window.__app.go('room')); await sl(1500);
     await page.evaluate(() => window.__app.go('ma1e.0', 'map')); await sl(2500);
     await check('game', '#ghud button');
     await page.evaluate(() => window.__app.go('learn', { view: 'topic', topic: 'ma1' })); await sl(2500);
