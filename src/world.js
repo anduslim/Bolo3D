@@ -33,7 +33,7 @@ export class World {
     sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 4; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -4, near: 1, far: 25 });
     S.add(sun); this.sun = sun;
-    this.lampLight = new THREE.PointLight(0xffb45a, 0, 9, 1.6); this.lampLight.position.set(3.35, 2.6, -2.0); S.add(this.lampLight);
+    this.lampLight = new THREE.PointLight(0xffb45a, 0, 9, 1.6); this.lampLight.position.set(2.75, 2.6, -2.2); S.add(this.lampLight);
 
     // floor: wooden planks
     const floorTex = canvasTex(1024, 512, (x, w, h) => {
@@ -198,7 +198,7 @@ export class World {
     this.drawCalendar({});
 
     // lamp (tap to make it night)
-    const lampG = new THREE.Group(); lampG.position.set(3.35, 0, -2.0);
+    const lampG = new THREE.Group(); lampG.position.set(2.75, 0, -2.2);
     const stand = withOutline(new THREE.CylinderGeometry(0.05, 0.05, 2.1, 10), toon(0x5b5a7a), 0x24233d, 0.012); stand.position.y = 1.05;
     const base = withOutline(new THREE.CylinderGeometry(0.35, 0.42, 0.12, 24), toon(0x5b5a7a), 0x24233d, 0.015); base.position.y = 0.06;
     this.shadeMat = toon(0xffd36b, { rim: 0.3 });
