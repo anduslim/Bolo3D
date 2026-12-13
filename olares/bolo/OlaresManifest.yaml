@@ -11,7 +11,7 @@ metadata:
   title: Bolo 3D
   description: A learning app for young children with a 3D pet that levels up.
   icon: https://raw.githubusercontent.com/anduslim/Bolo3D/main/olares/icon.png
-  version: 1.1.4
+  version: 1.1.5
   categories:
   - Fun
   - Lifestyle
@@ -30,7 +30,7 @@ permission:
   appCache: false
 
 spec:
-  versionName: '1.1.4'
+  versionName: '1.1.5'
   fullDescription: |
     Bolo 3D is a learning app for young children. A 3D pet lives in a little room, learns with the child
     (maths, letters, tracing, Chinese characters), earns stars, shops on the street, keeps a star chart
