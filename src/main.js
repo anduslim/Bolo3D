@@ -16,6 +16,7 @@ import { GAMES } from './games.js';
 import { Street } from './games_street.js';
 import { Hub, LEARN } from './learn.js';
 import { TOPIC } from './curriculum.js';
+import { storeMode, profileName, checkOnLoad, useProfile, leaveProfile, queueSave, onState, clean } from './profile.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const $ = s => document.querySelector(s);
@@ -24,7 +25,7 @@ const $ = s => document.querySelector(s);
 const DEF = { stars: 0, done: {}, stage: 0, outfit: {}, seen: {}, won: [], log: {} };
 let S = JSON.parse(JSON.stringify(DEF));
 try { const j = localStorage.getItem('bolo3d.v1'); if (j) S = Object.assign(S, JSON.parse(j)); } catch (e) { }
-function save() { try { localStorage.setItem('bolo3d.v1', JSON.stringify(S)); } catch (e) { } }
+function save() { try { localStorage.setItem('bolo3d.v1', JSON.stringify(S)); } catch (e) { } queueSave(S); }
 app.S = S; app.save = save;
 
 /* ---------------- renderer ---------------- */
@@ -577,12 +578,56 @@ $('#tag').addEventListener('click', () => { if (app.cur === ROOM && started) { s
 app.openPick = openPick;
 
 /* ---------------- start ---------------- */
-let started = false;
+let started = false, checking = false;
 $('#start').addEventListener('pointerup', () => {
-  if (started) return; started = true; audioInit();
+  if (started || checking) return; started = true; audioInit();
   $('#start').classList.add('gone'); sfx.pop(); setTimeout(() => { pet.say('hello'); pet.wave = 1.6; }, 300);
   if (!S.pet) setTimeout(openPick, 500);
 });
+
+/* ---------------- profile: this browser only, or saved on the Olares too ---------------- */
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const pf = { edit: false, msg: '', busy: false, sync: 'local' };
+function drawProf() {
+  const box = $('#prof'); const mode = storeMode(); if (mode === 'none') { box.hidden = true; return; }
+  box.hidden = false; const name = profileName();
+  let h;
+  if (mode === 'off') h = `<p class="pt"><b>This device only.</b> Saving profiles on your Olares isn’t working on this install, so progress stays in this browser.</p>`;
+  else if (name && !pf.edit) {
+    const st = { synced: 'Saved on your Olares.', saving: 'Saving on your Olares…', error: 'Couldn’t reach your Olares just now, so progress is kept here and sent later.', local: 'Saved on your Olares.' }[pf.sync] || '';
+    h = `<p class="pt"><b>Profile: ${escH(name)}</b> ${st} Type the same name in another browser to carry on there.</p><div class="pr"><button class="pb" data-a="edit">Change</button></div>`;
+  } else {
+    h = `<p class="pt"><b>${name ? 'Change profile' : 'Saved on this device only.'}</b> ${name ? 'Type another name, or keep progress on this device only.' : 'Type a profile name to save progress on your Olares too, and open it in any browser with the same name.'}</p>
+<div class="pr"><input id="profIn" maxlength="40" placeholder="Profile name" autocomplete="off" autocapitalize="off" spellcheck="false" value="${name ? '' : escH(pf.last || '')}"><button class="pb go2" data-a="use"${pf.busy ? ' disabled' : ''}>${pf.busy ? 'Checking…' : 'Use'}</button>${name ? '<button class="pb" data-a="local">This device only</button><button class="pb" data-a="back">Keep</button>' : ''}</div>`;
+  }
+  if (pf.msg) h += `<p class="pm">${escH(pf.msg)}</p>`;
+  box.innerHTML = h;
+  box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => profAct(b.dataset.a));
+  const inp = $('#profIn'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') profAct('use'); });
+}
+async function profAct(a) {
+  sfx.click && sfx.click(); pf.msg = '';
+  if (a === 'edit') { pf.edit = true; return drawProf(); }
+  if (a === 'back') { pf.edit = false; return drawProf(); }
+  if (a === 'local') { leaveProfile(); pf.edit = false; pf.msg = 'Progress now stays on this device only. The copy on your Olares is kept.'; return drawProf(); }
+  if (a !== 'use' || pf.busy) return;
+  const raw = ($('#profIn') || {}).value || ''; pf.last = clean(raw);
+  if (pf.last.length < 3) { pf.msg = 'Use at least 3 letters for the profile name.'; return drawProf(); }
+  pf.busy = true; checking = true; drawProf();
+  try {
+    const r = await useProfile(raw, S);
+    if (r === 'loaded') { location.reload(); return; }
+    pf.edit = false; pf.msg = 'New profile made with the progress in this browser.';
+  } catch (e) { pf.msg = 'Couldn’t reach your Olares just now. Progress stays on this device; try again in a moment.'; }
+  pf.busy = false; checking = false; drawProf();
+}
+['pointerup', 'pointerdown', 'click'].forEach(ev => $('#prof').addEventListener(ev, e => e.stopPropagation()));
+onState(s => { pf.sync = s; if (!pf.edit && !pf.busy) drawProf(); });
+drawProf();
+if (profileName()) {
+  checking = true; $('#start').classList.add('wait');
+  checkOnLoad().then(r => { if (r.reload) { location.reload(); return; } checking = false; $('#start').classList.remove('wait'); drawProf(); });
+}
 
 /* ---------------- loop ---------------- */
 const clock = new THREE.Clock(); let T = 0;

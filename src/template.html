@@ -60,6 +60,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#bfe3ff;font-family:'B
 #flash{position:fixed;inset:0;z-index:4;pointer-events:none;background:#fff;opacity:0;transition:opacity .25s}
 #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:9vh;gap:calc(14*var(--u));background:linear-gradient(rgba(191,227,255,0) 40%,rgba(59,42,138,.35));transition:opacity .5s}
 #start.gone{opacity:0;pointer-events:none}
+#prof{position:absolute;top:calc(12*var(--u));left:calc(262*var(--u));width:min(calc(640*var(--u)),calc(100vw - 452*var(--u)));box-sizing:border-box;background:rgba(255,255,255,.95);border-radius:calc(20*var(--u));padding:calc(8*var(--u)) calc(14*var(--u));box-shadow:0 calc(5*var(--u)) 0 #c9d9ea;color:#24233d;font-size:calc(16*var(--u));line-height:1.3}
+#prof[hidden]{display:none}
+#prof .pt{margin:0}
+#prof .pt b{color:#3b2a8a}
+#prof .pm{margin:calc(4*var(--u)) 0 0;color:#b4561b;font-weight:700}
+#prof .pr{display:flex;gap:calc(8*var(--u));margin-top:calc(6*var(--u));align-items:center;flex-wrap:wrap}
+#prof input{font-family:inherit;font-weight:800;font-size:max(16px,calc(18*var(--u)));flex:1;min-width:calc(140*var(--u));min-height:38px;box-sizing:border-box;border:calc(3*var(--u)) solid #c9d9ea;border-radius:calc(14*var(--u));padding:calc(4*var(--u)) calc(12*var(--u));color:#24233d;outline:0}
+#prof input:focus{border-color:#2f7df6}
+#prof .pb{font-family:inherit;font-weight:800;font-size:calc(17*var(--u));min-height:38px;min-width:44px;border:0;border-radius:calc(999*var(--u));padding:calc(4*var(--u)) calc(16*var(--u));background:#eef1fa;color:#3b2a8a;cursor:pointer}
+#prof .pb.go2{background:#2f7df6;color:#fff}
+#prof .pb:disabled{opacity:.6}
+#start.wait .go{opacity:.5;animation:none}
 #start h1{margin:0;font-size:clamp(calc(40*var(--u)),7vw,calc(86*var(--u)));color:#fff;text-shadow:0 calc(6*var(--u)) 0 #2f7df6,0 calc(12*var(--u)) calc(24*var(--u)) rgba(0,0,0,.25);line-height:1}
 #start .go{font-family:inherit;font-weight:800;font-size:calc(34*var(--u));border:0;border-radius:calc(999*var(--u));padding:calc(14*var(--u)) calc(46*var(--u)) calc(8*var(--u));background:#3dbe6a;color:#fff;box-shadow:0 calc(8*var(--u)) 0 #26944d,0 calc(14*var(--u)) calc(22*var(--u)) rgba(0,0,0,.2);animation:pulse 1.4s infinite}
 
@@ -443,7 +455,7 @@ body.short #book .bkr p{font-size:calc(30*var(--u))}
 <div id="learn"></div>
 <div id="cap"></div>
 <div id="win"><div class="card"><h2>Great job!</h2><div class="st"></div><p class="prize"></p><div class="row"><button class="pill back">Map</button><button class="pill next">Next</button></div></div></div>
-<div id="start"><h1>Bolo’s room</h1><button class="go">Play</button></div>
+<div id="start"><div id="prof" hidden></div><h1>Bolo’s room</h1><button class="go">Play</button></div>
 <div id="cal"><div class="box"><div class="ch"><button class="rb" id="calPrev" aria-label="Last month"></button><h2 id="calTitle"></h2><button class="rb" id="calNext" aria-label="Next month"></button><button class="rb x" id="calX" aria-label="Close"></button></div><div class="cbody"><div class="grid" id="calGrid"></div><div class="day" id="calDay"></div></div></div></div>
 <div id="pick"><div class="box"><h2>Choose your pet</h2><div class="pets" id="pkPets"></div><div class="cols" id="pkCols"></div><div class="nm"><input id="pkName" maxlength="12" placeholder="Bolo" autocomplete="off" spellcheck="false"><button class="go" id="pkGo">Let’s play!</button></div></div></div>
 <div class="rot">Turn the tablet sideways to play with Bolo</div>

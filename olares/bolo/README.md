@@ -12,14 +12,23 @@ npm run olares     # writes dist/bolo-<version>.tgz
 Install it on your Olares with `olares-cli` (signed in to your Olares):
 
 ```bash
-olares-cli chart lint dist/bolo-1.1.6.tgz && olares-cli market upload dist/bolo-1.1.6.tgz && olares-cli market upgrade bolo -s upload --version 1.1.6 --watch
+olares-cli chart lint dist/bolo-1.1.7.tgz && olares-cli market upload dist/bolo-1.1.7.tgz && olares-cli market upgrade bolo -s upload --version 1.1.7 --watch
 ```
 
 To ship a new build, bump `version` in `Chart.yaml` and `metadata.version` (and `spec.versionName`)
 in `OlaresManifest.yaml` together, run `npm run olares`, upload, then
 `olares-cli market upgrade bolo -s upload --version <new>`.
 
-Progress is saved in each browser, so a phone and a computer keep their own stars.
+Without a profile, progress is saved in each browser, so a phone and a computer keep their own stars.
+
+## Profiles
+
+The start screen has an optional profile name. With one, Bolo's nginx also keeps the progress in the
+app's data folder on the Olares (`permission.appData`, mounted at `/data`), one small JSON file per
+profile under `/data/profiles/`, named by a SHA-256 of the name. Typing the same name in another browser
+loads that progress. The app is private to your Olares account, and anyone who can open it and knows a
+profile name can open that profile. If the data folder isn't writable, the start screen says profiles
+are off and progress stays in the browser.
 
 The manifest uses `apiVersion: 'v3'` (manifest 0.12.0), which Olares 1.12.6 and later require for uploaded
 apps. Resources sit under `spec.accelerator` with `mode: cpu`.
