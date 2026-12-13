@@ -146,7 +146,15 @@ function speakLocal(text, lang, rate) {
 /* Kokoro voice. On Olares the page carries <meta name="bolo-tts" content="/tts"> and Bolo's own nginx
    passes /tts on to the Kokoro server on the same box. Anywhere else, or if a clip fails or takes more
    than 4 s, the browser's own voice (speechSynthesis) reads instead. */
-const TTS = { off: false, el: null, stop: null, seq: 0, cache: new Map(), MAX: 300, WAIT: 4000 };
+const TTS = { off: false, el: null, stop: null, seq: 0, cache: new Map(), MAX: 300, WAIT: 4000, via: '', last: '', note(m) { this.last = m; this.show(); },
+  // open the page with ?voice in the address to see which voice read the last line, and why
+  show() {
+    if (typeof location === 'undefined' || !/[?&]voice\b/.test(location.search)) return;
+    let d = document.getElementById('ttsDbg');
+    if (!d) { d = document.createElement('div'); d.id = 'ttsDbg'; d.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:#000c;color:#fff;font:12px system-ui;padding:6px 8px;border-radius:8px;max-width:60vw;pointer-events:none'; document.body.appendChild(d); }
+    d.textContent = `tag: ${ttsUrl() ? 'yes' : (TTS.off ? 'off after an error' : 'no')} · voice: ${this.via || '-'} · last problem: ${this.last || 'none'}`;
+  } };
+if (typeof window !== 'undefined') window.__boloTTS = TTS;
 const TTS_MODEL = 'speaches-ai/Kokoro-82M-v1.0-ONNX';
 const TTS_VOICE = { en: 'af_heart', zh: 'zf_xiaobei' };
 const SILENT = 'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
@@ -156,13 +164,18 @@ function ttsUrl() {
 }
 function clipEl() { if (!TTS.el) { TTS.el = new Audio(); TTS.el.preload = 'auto'; } return TTS.el; }
 // phones only let a page play sound it started from a tap, so the first tap plays a moment of silence
-function unlock() { if (!ttsUrl()) return; const a = clipEl(); if (a.src) return; a.src = SILENT; a.play().catch(() => { }); }
+function unlock() {
+  if (!ttsUrl()) return;
+  audioInit(); if (AC && AC.state === 'suspended') AC.resume().catch(() => { });
+  const a = clipEl(); if (a.src) return; a.src = SILENT; const p = a.play(); if (p && p.catch) p.catch(() => { a.removeAttribute('src'); });
+}
 async function fetchClip(url, voice, text, speed) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: TTS_MODEL, voice, input: text, response_format: 'mp3', speed }) });
   const type = r.headers.get('content-type') || '';
   // no /tts here, or something that is not sound: stop asking for this visit
   if ([403, 404, 405].includes(r.status) || (r.ok && !/audio|mpeg|octet-stream/i.test(type))) TTS.off = true;
-  if (!r.ok) throw new Error('tts ' + r.status);
+  if (!r.ok) throw new Error('/tts answered ' + r.status);
+  if (TTS.off) throw new Error('/tts sent ' + (type || 'no type') + ', not sound');
   const b = await r.blob(); if (!b.size) throw new Error('tts empty'); return b;
 }
 function clip(url, voice, text, speed) {
@@ -175,7 +188,15 @@ function clip(url, voice, text, speed) {
   return p;
 }
 function stopClip() { const s = TTS.stop; TTS.stop = null; if (s) s(); }
-function playClip(blob) {
+function playBuffer(buf) {
+  return new Promise(res => {
+    const src = AC.createBufferSource(), g = AC.createGain(); g.gain.value = 1; src.buffer = buf; src.connect(g); g.connect(AC.destination);
+    let done = false; const fin = () => { if (done) return; done = true; clearTimeout(guard); src.onended = null; if (TTS.stop === stop) TTS.stop = null; res(); };
+    const stop = () => { try { src.stop(); } catch (e) { } fin(); };
+    TTS.stop = stop; src.onended = fin; const guard = setTimeout(fin, buf.duration * 1000 + 2500); src.start();
+  });
+}
+function playElement(blob) {
   return new Promise((res, rej) => {
     const a = clipEl(), url = URL.createObjectURL(blob); let done = false, guard = null;
     const fin = err => {
@@ -184,11 +205,25 @@ function playClip(blob) {
     };
     const stop = () => { try { a.pause(); } catch (e) { } fin(); };
     TTS.stop = stop;
-    a.onended = () => fin(); a.onerror = () => fin(new Error('audio'));
+    a.onended = () => fin(); a.onerror = () => fin(new Error('audio element error'));
     a.onloadedmetadata = () => { if (isFinite(a.duration)) { clearTimeout(guard); guard = setTimeout(() => fin(), a.duration * 1000 + 2500); } };
     guard = setTimeout(() => fin(), 30000);
     a.src = url; const pr = a.play(); if (pr && pr.catch) pr.catch(e => fin(e));
   });
+}
+// Web Audio first: the app's sound context is already allowed after the first tap, even when the clip
+// arrives later (phones refuse to start an Audio element then). The Audio element is the second try.
+async function playClip(blob) {
+  if (AC && AC.state !== 'closed') {
+    if (AC.state === 'suspended') await Promise.race([AC.resume().catch(() => { }), new Promise(r => setTimeout(r, 300))]);
+    if (AC.state === 'running') {
+      let buf = null;
+      try { const data = await blob.arrayBuffer(); buf = await new Promise((res, rej) => { const p = AC.decodeAudioData(data, res, rej); if (p && p.catch) p.catch(rej); }); } catch (e) { TTS.note('decode failed: ' + e); }
+      if (buf) { TTS.via = 'kokoro (web audio)'; TTS.show(); return playBuffer(buf); }
+    }
+  }
+  TTS.via = 'kokoro (audio element)'; TTS.show();
+  return playElement(blob);
 }
 export function speak(text, lang = 'en', rate = 0.92) {
   const url = muted.v ? null : ttsUrl();
@@ -197,20 +232,20 @@ export function speak(text, lang = 'en', rate = 0.92) {
   const voice = TTS_VOICE[lang] || TTS_VOICE.en, speed = Math.round(Math.min(1.5, Math.max(0.5, rate / 0.92)) * 100) / 100;
   return new Promise(res => {
     let settled = false;
-    const fallback = () => { if (my === TTS.seq) speakLocal(text, lang, rate).then(res); else res(); };
+    const fallback = why => { if (why) TTS.note(String(why && why.message || why)); if (my === TTS.seq) { TTS.via = 'browser'; TTS.show(); speakLocal(text, lang, rate).then(res); } else res(); };
     // a slow first clip (the model wakes up after a break) keeps loading and is cached for next time
-    const timer = setTimeout(() => { if (!settled) { settled = true; fallback(); } }, TTS.WAIT);
+    const timer = setTimeout(() => { if (!settled) { settled = true; fallback('slower than 4 s'); } }, TTS.WAIT);
     clip(url, voice, text, speed).then(blob => {
       if (settled) return; settled = true; clearTimeout(timer);
       if (my !== TTS.seq) return res();
       playClip(blob).then(res, fallback);
-    }, () => { if (!settled) { settled = true; clearTimeout(timer); fallback(); } });
+    }, e => { if (!settled) { settled = true; clearTimeout(timer); fallback(e); } });
   });
 }
 export function hush() { TTS.seq++; stopClip(); try { speechSynthesis.cancel(); } catch (e) { } }
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', unlock, { capture: true });
-  window.addEventListener('keydown', unlock, { capture: true });
+  // pointerup, touchend and click count as a tap on phones; pointerdown from a finger does not
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true });
   // wake the Kokoro model early, so the first real line is quick
   setTimeout(() => { const url = ttsUrl(); if (url) clip(url, TTS_VOICE.en, 'Hello!', 1).catch(() => { }); }, 1500);
 }

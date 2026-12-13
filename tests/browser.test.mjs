@@ -230,6 +230,7 @@ test('read-aloud uses Kokoro at /tts and falls back to the browser voice', async
   assert.deepEqual(used[0].body, { model: 'speaches-ai/Kokoro-82M-v1.0-ONNX', voice: 'af_heart', input: 'Hello Zayn', response_format: 'mp3', speed: 1 });
   assert.equal(used[1].body.voice, 'zf_xiaobei');
   assert.deepEqual(await page.evaluate(() => window.__spoken), [], 'Kokoro read every line');
+  assert.equal(await page.evaluate(() => window.__boloTTS.via), 'kokoro (web audio)', 'clips play through the sound context a tap allowed');
   mode = 'down';
   await page.evaluate(() => window.__app.say('Good job', { quiet: true }));
   assert.deepEqual(await page.evaluate(() => window.__spoken), ['Good job'], 'a failed clip is read by the browser');
