@@ -41,15 +41,19 @@ const DEF = {
   '5': (() => { const bump = ell(505, 320, 170, 175, 140, -150, 20); return [join(line([400, 780], bump[0], 5), bump), line([400, 780], [680, 780], 5)]; })(),
   '6': [join(ell(620, 300, 268, 480, 95, 180, 12), ell(512, 300, 160, 150, 180, 540, 26))],
   '7': [join(line([340, 780], [690, 780], 5), line([690, 780], [450, 150], 8))],
-  '8': [ell(512, 615, 135, 150, 90, 450, 26), ell(512, 310, 165, 160, 90, 450, 28)],
-  '9': [join(ell(500, 620, 160, 155, 20, 380, 28), line([650, 673], [650, 150], 7))]
+  // one continuous figure of eight: left round the top, cross the middle, round the bottom, back up to the start
+  '8': [Array.from({ length: 49 }, (_, i) => { const t = -0.35 + 2 * Math.PI * i / 48, c = Math.cos(t), top = c > 0; const w = Math.sin(2 * t); return [Math.round(512 - (top ? 150 : 175) * Math.sign(w) * Math.abs(w) ** 0.85), Math.round(480 + (top ? 300 : 330) * c)]; })],
+  '9': [join(ell(500, 620, 160, 155, 20, 380, 28), line([650, 673], [650, 150], 7))],
+  // ten: a one on the left and a zero on the right, written in turn
+  '10': [join(line([250, 660], [340, 780], 3), line([340, 780], [340, 150], 8)), ell(640, 465, 150, 315, 90, 450, 34)]
 };
 export const LATIN = {}; export const LATIN_STROKES = {};
-Object.entries(DEF).forEach(([k, ms]) => { LATIN[k] = { medians: ms, strokes: ms.map(outline) }; LATIN_STROKES[k] = ms.map((m, i) => i); });
+Object.entries(DEF).forEach(([k, ms]) => { LATIN[k] = { medians: ms, strokes: ms.map(outline), pen: W }; LATIN_STROKES[k] = ms.map((m, i) => i); });
 export const LETTER_HINT = { l: ['Start at the top and go straight down.'], i: ['Go down.', 'Now add a dot on top.'], t: ['Go down and curve.', 'Now cross it.'], o: ['Start at the top and go round to the left.'], c: ['Start at the top and curve round.'], a: ['Go round to the left.', 'Now go down.'],
   d: ['Go round to the left.', 'Now a tall line down.'], b: ['A tall line down.', 'Now go round to make a tummy.'], p: ['Go down, below the line.', 'Now go round.'],
   h: ['A tall line down.', 'Go up and over, then down.'], n: ['Go down.', 'Go up and over, then down.'], m: ['Go down.', 'Up and over.', 'Up and over again.'],
   e: ['Go across, then round to the left.'], s: ['Curve left, then curve right, like a snake.'],
   '0': ['Start at the top and go round to the left.'], '1': ['Go up to the top, then straight down.'], '2': ['Curve over, slide down, then go across.'],
   '3': ['Go round once, then round again.'], '4': ['Go down and across.', 'Now a line down.'], '5': ['Go down and round the tummy.', 'Now the hat on top.'],
-  '6': ['Curve down and make a loop.'], '7': ['Go across, then slide down.'], '8': ['Make a small circle on top.', 'Now a big circle below.'], '9': ['Make a circle, then go down.'] };
+  '6': ['Curve down and make a loop.'], '7': ['Go across, then slide down.'], '8': ['Go round to the left, cross over, go round the bottom and back up to the top.'], '9': ['Make a circle, then go down.'],
+  '10': ['First a one: up, then straight down.', 'Now a zero next to it: go round to the left.'] };

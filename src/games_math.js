@@ -27,9 +27,9 @@ export class Spot extends Game {
   constructor(d) { super(d); meadow(this, { top: '#8fd3ff', bottom: '#f1fbff' }); this.petAt = [-3.3, 0.6]; this.world.bounds = [-3.5, -3.1, 0.4, 0.8]; this.cam = { pos: V(0, 2.9, 8.4), look: V(0.3, 1.7, 0), fov: 36 }; }
   async run() {
     const pet = app.pet; const [a, b] = O(this).range || [1, 5]; let miss = 0; const LT = O(this).letters, UP = O(this).upper;
-    const nums = LT || range(a, b); const targets = shuffle(nums).slice(0, O(this).rounds || 4);
+    const st = O(this).step || 1; const nums = LT || range(0, Math.floor((b - a) / st)).map(i => a + i * st); const targets = shuffle(nums).slice(0, O(this).rounds || 4);
     const lab = v => LT ? (UP ? v.toUpperCase() : v) : String(v);
-    const nm = v => LT ? (UP ? `big ${v.toUpperCase()}` : `the letter ${v}`) : `number ${NUMW[v]}`;
+    const nm = v => LT ? (UP ? `big ${v.toUpperCase()}` : `the letter ${v}`) : `number ${nw(v)}`;
     const cp = v => LT ? (UP ? `big <b>${v.toUpperCase()}</b>, little <b>${v}</b>` : `the letter <b>${v}</b>`) : `number <b>${v}</b>`;
     await this.say(`Balloon time! Pop the balloon with the ${LT ? 'letter' : 'number'} I say.`);
     const cols = [0xff5c8a, 0x35a7ff, 0x3dbe6a, 0xffb62e, 0x9b6bff];
@@ -38,7 +38,7 @@ export class Spot extends Game {
       const opts = shuffle([t, ...shuffle(nums.filter(n => n !== t)).slice(0, 3)]);
       const items = opts.map((n, i) => {
         const g = new THREE.Group(); const bl = balloon(cols[(i + r) % cols.length]); g.add(bl);
-        const nb = numBlock(lab(n), LT ? 0x2f7df6 : 0xf2a900, 0.62); nb.position.y = -1.45; g.add(nb);
+        const nb = numBlock(lab(n), LT ? 0x2f7df6 : 0xf2a900, String(n).length > 3 ? 0.46 : String(n).length > 2 ? 0.52 : 0.62); nb.position.y = -1.45; g.add(nb);
         g.position.set(-0.9 + i * 1.6, -1.5, 0.6); g.userData.ph = rnd(0, 6); g.userData.n = n; this.scene.add(g);
         this.tween(g, { pos: V(-0.9 + i * 1.6, 2.6 + (i % 2) * 0.35, 0.6) }, 1.1 + i * 0.12, 'out');
         return g;
@@ -108,11 +108,12 @@ export class Hunt extends Game {
 /* ================= NUMBER STEPPING STONES: tap the numbers in order ================= */
 export class Steps extends Game {
   constructor(d) {
-    super(d); meadow(this, { trees: false, grass: 0x9be07a }); this.petAt = [-4.2, 0.6]; this.world.bounds = [-6, 6, -2, 2];
-    this.cam = { pos: V(0, 5.6, 8.2), look: V(0, 0.3, 0), fov: 42 };
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 48), toon(0x5bc0eb, { rim: 0 })); pond.rotation.x = -Math.PI / 2; pond.scale.set(3.6, 2.0, 1); pond.position.set(0, 0.02, -0.1); this.scene.add(pond);
+    super(d); meadow(this, { trees: false, grass: 0x9be07a }); this.petAt = [-4.0, 0.6]; this.world.bounds = [-6, 6, -2, 2];
+    // camera close in, so the pond, stones and numbers fill the screen on a phone
+    this.cam = { pos: V(0.2, 4.3, 6.1), look: V(0.2, 0.15, 0.1), fov: 40 };
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 48), toon(0x5bc0eb, { rim: 0 })); pond.rotation.x = -Math.PI / 2; pond.scale.set(3.9, 2.2, 1); pond.position.set(0, 0.02, -0.1); this.scene.add(pond);
     for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.22, 16), toon(0x4cbf6b, { rim: 0 })); l.rotation.x = -Math.PI / 2; l.position.set(rnd(-3, 3), 0.03, rnd(-1.6, 1.4)); this.scene.add(l); }
-    const goal = model('castle'); goal.scale.setScalar(1.6); goal.position.set(4.6, 0.55, -0.6); this.scene.add(goal);
+    const goal = model('castle'); goal.scale.setScalar(1.6); goal.position.set(4.4, 0.55, -0.6); this.scene.add(goal);
     this.petTouch = false;
   }
   enter() { super.enter(); app.pet.root.scale.setScalar(0.62); }
@@ -123,16 +124,16 @@ export class Steps extends Game {
     const rounds = SQ ? SQ.length : 2;
     for (let r = 0; r < rounds; r++) {
       app.setRounds(r, rounds);
-      pet.placeAt(-4.2, 0.6);
+      pet.placeAt(-4.0, 0.6);
       if (SQ) { seq = SQ[r % SQ.length]; if (r > 0) await this.say(`Now ${nm(seq[0])} to ${nm(seq[seq.length - 1])}.`, { cap: `<b>${lab(seq[0])}</b> to <b>${lab(seq[seq.length - 1])}</b>` }); }
       const nums = seq; const big = nums.length > 7;
       const slots = big ? (() => { const n = nums.length, h = Math.ceil(n / 2); const out = []; for (let i = 0; i < n; i++) { const col = Math.floor(i / 2), row = i % 2; out.push([-3.0 + (col + row * 0.5) * (6.0 / h), row ? 0.85 : -0.75]); } return out.sort((p, q) => p[0] - q[0]); })()
-        : shuffle([[-2.4, -0.7], [-1.2, 0.8], [0, -0.9], [1.2, 0.7], [2.4, -0.6], [-0.4, 0.1], [1.0, -0.1]]).slice(0, nums.length).sort((p, q) => p[0] - q[0]);
+        : shuffle([[-2.8, -0.75], [-1.87, 0.75], [-0.93, -0.75], [0, 0.75], [0.93, -0.75], [1.87, 0.75], [2.8, -0.75]]).slice(0, nums.length).sort((p, q) => p[0] - q[0]);
       const order = r === 0 || SQ ? nums.map((_, i) => i) : shuffle(nums.map((_, i) => i)); // first crossing goes left to right, then mixed up
       const stones = nums.map((n, i) => {
         const [x, z] = slots[order[i]];
-        const g = new THREE.Group(); const st = withOutline(new THREE.CylinderGeometry(big ? 0.4 : 0.52, big ? 0.46 : 0.6, 0.22, 20), toon(0xc9c3b6, { rim: 0.2 }), 0x6b6558, 0.02); st.position.y = 0.11; g.add(st);
-        const nb = numBlock(lab(n), LT ? 0x2f7df6 : 0xf2a900, big ? 0.42 : 0.5); nb.position.set(0, 0.5, 0.15); nb.rotation.x = -0.35; g.add(nb); g.userData.nb = nb;
+        const g = new THREE.Group(); const st = withOutline(new THREE.CylinderGeometry(big ? 0.48 : 0.66, big ? 0.55 : 0.75, 0.22, 20), toon(0xc9c3b6, { rim: 0.2 }), 0x6b6558, 0.02); st.position.y = 0.11; g.add(st);
+        const nb = numBlock(lab(n), LT ? 0x2f7df6 : 0xf2a900, big ? 0.52 : 0.66); nb.position.set(0, 0.6, 0.15); nb.rotation.x = -0.45; g.add(nb); g.userData.nb = nb;
         g.position.set(x, 0, z); g.userData.n = i; this.scene.add(g); this.pop(g); return g;
       });
       await this.wait(600);
@@ -342,5 +343,77 @@ export class Size extends Game {
     }
     app.setRounds(plan.length, plan.length);
     this.winTitle = 'Size spotter!'; return this.stars(miss, 0, 1);
+  }
+}
+
+/* ================= NUMBER TRAIN: one carriage lost its number. Which number goes there? ================= */
+export class Train extends Game {
+  constructor(d) {
+    super(d); meadow(this, { top: '#ffd9a8', bottom: '#fff8ec' }); this.petAt = [-4.1, -0.4]; this.world.bounds = [-4.3, -3.9, -0.6, -0.2];
+    this.cam = { pos: V(0.2, 3.1, 7.6), look: V(0.2, 1.3, -0.3), fov: 40 };
+    // track
+    const rail = toon(0x8a6a4a); [-0.28, 0.28].forEach(dz => { const r = new THREE.Mesh(new THREE.BoxGeometry(12, 0.05, 0.07), rail); r.position.set(0.4, 0.03, -0.8 + dz); this.scene.add(r); });
+    for (let i = 0; i < 16; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.9), toon(0xb08a5e)); t.position.set(-5.6 + i * 0.75, 0.02, -0.8); this.scene.add(t); }
+  }
+  enter() { super.enter(); app.pet.root.scale.setScalar(0.62); }
+  carriage(col, engine = false) {
+    const g = new THREE.Group();
+    const body = withOutline(new RoundedBoxGeometry(1.15, engine ? 0.9 : 0.62, 0.8, 2, 0.08), toon(col, { rim: 0.2 }), 0x3a3550, 0.02); body.position.y = engine ? 0.68 : 0.52; g.add(body);
+    if (engine) { const ch = withOutline(new THREE.CylinderGeometry(0.12, 0.16, 0.42, 12), toon(0x3a3550), 0x000000, 0.012); ch.position.set(0.32, 1.32, 0); g.add(ch); }
+    [-0.36, 0.36].forEach(x => [-0.4, 0.4].forEach(z => { const w = withOutline(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 16), toon(0x3a3550), 0x000000, 0.01); w.rotation.x = Math.PI / 2; w.position.set(x, 0.2, z); g.add(w); }));
+    shadowAll(g); return g;
+  }
+  async run() {
+    const pet = app.pet; let miss = 0;
+    // plan: [first number, step, which carriage is blank]
+    const plan = O(this).plan || [[11, 1, 2], [14, 1, 3], [16, 1, 1]];
+    await this.say('All aboard the number train! One carriage lost its number. Which number goes there?', { cap: 'Find the missing number' });
+    const cols = [0xff5c8a, 0x35a7ff, 0x3dbe6a, 0xffb62e, 0x9b6bff];
+    for (let r = 0; r < plan.length; r++) {
+      const [a, st, gap] = plan[r]; const nums = [0, 1, 2, 3, 4].map(i => a + i * st); const t = nums[gap]; app.setRounds(r, plan.length);
+      const train = new THREE.Group(); const eng = this.carriage(0xe2412f, true); eng.position.x = 3.1; train.add(eng);
+      const blocks = nums.map((n, i) => {
+        const c = this.carriage(cols[i % cols.length]); c.position.x = -3.4 + i * 1.3; train.add(c);
+        const nb = numBlock(i === gap ? '?' : String(n), i === gap ? 0xb8bccc : 0xf2a900, String(n).length > 3 ? 0.42 : 0.5); nb.position.set(0, 1.25, 0.1); c.add(nb); return nb;
+      });
+      train.position.set(-9, 0, -0.8); this.scene.add(train);
+      await this.tween(train, { pos: V(0.2, 0, -0.8) }, 1.4, 'out');
+      await this.say(st === 1 ? 'Count along the train.' : `Count in ${nw(st)}s.`, { keep: true, cap: nums.map((n, i) => i === gap ? '<b>?</b>' : n).join(', ') });
+      const wrong = shuffle([t + st, t - st, t + 1, t - 1, t + 10].filter((v, i, A) => v > 0 && v !== t && !nums.includes(v) && A.indexOf(v) === i)).slice(0, 2);
+      if (wrong.length < 2) wrong.push(t + 2 * st + 1);
+      const opts = shuffle([t, ...wrong]);
+      const ok = await this.ask(opts.map(v => numBlock(String(v), 0xf2a900, String(v).length > 3 ? 0.55 : 0.68)), opts.indexOf(t), { x: 0.2, z: 1.7, gap: 2.0, onWrong: i => this.say(`Not ${opts[i]}. What comes after ${nums[gap - 1] !== undefined ? nums[gap - 1] : '…'}?`).catch(() => { }) });
+      if (!ok) miss++;
+      const blank = blocks[gap]; const real = numBlock(String(t), 0x3dbe6a, String(t).length > 3 ? 0.42 : 0.5); real.position.copy(blank.position); blank.parent.add(real); blank.parent.remove(blank); this.bounce(real, 0.4);
+      pet.cheer(0.8); this.fx.burst(real.getWorldPosition(V(0, 0, 0)), 'star', 12);
+      await this.say(`${pick(PRAISE)} ${nums.join(', ')}.`, { cap: nums.map(n => n === t ? `<b>${n}</b>` : n).join(', ') });
+      await this.tween(train, { pos: V(10, 0, -0.8) }, 1.2, 'in'); this.scene.remove(train);
+    }
+    app.setRounds(plan.length, plan.length);
+    this.winTitle = 'Train driver!'; return this.stars(miss, 0, 1);
+  }
+}
+
+/* ================= BIGGER NUMBER: Bolo wants the bag with more stars ================= */
+export class Bigger extends Game {
+  constructor(d) { super(d); meadow(this, { top: '#b9e4ff', bottom: '#f6fff0' }); this.petAt = [-3.6, -0.4]; this.world.bounds = [-3.8, -3.4, -0.6, -0.2]; }
+  async run() {
+    const pet = app.pet; let miss = 0;
+    // plan: pairs (or threes) of numbers; ask: 'bigger' or 'smaller'
+    const plan = O(this).plan || [[23, 32], [45, 41], [67, 76]];
+    await this.say('Which number is bigger? Look at the tens first, then the ones.', { cap: 'Which is <b>bigger</b>?' });
+    for (let r = 0; r < plan.length; r++) {
+      const set = plan[r]; const w = (O(this).ask || 'bigger') === 'mixed' ? (r % 2 ? 'smaller' : 'bigger') : (O(this).ask || 'bigger'); app.setRounds(r, plan.length);
+      const opts = shuffle(set.slice()); const t = w === 'bigger' ? Math.max(...set) : Math.min(...set);
+      const wd = set.length > 2 ? (w === 'bigger' ? 'biggest' : 'smallest') : w;
+      await this.say(`Which number is ${wd}?`, { keep: true, cap: `Which is <b>${wd}</b>? ${opts.join(' or ')}` });
+      const ok = await this.ask(opts.map(v => numBlock(String(v), 0xf2a900, String(v).length > 3 ? 0.62 : 0.8)), opts.indexOf(t), { x: 0.4, gap: opts.length > 2 ? 2.1 : 2.6, z: 1.0,
+        onWrong: i => this.say(`${opts[i]} is ${w === 'bigger' ? 'smaller' : 'bigger'} than ${t}. Try again.`).catch(() => { }) });
+      if (!ok) miss++;
+      pet.cheer(0.7);
+      await this.say(`${pick(PRAISE)} ${t} is ${wd}.`, { cap: `<b>${t}</b> is ${wd}` });
+    }
+    app.setRounds(plan.length, plan.length);
+    this.winTitle = 'Number judge!'; return this.stars(miss, 0, 1);
   }
 }

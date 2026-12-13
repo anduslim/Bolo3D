@@ -29,7 +29,9 @@ export function drawHanzi(x, ch, X, Y, size, color = '#24233d', upto = 99) {
   const d = HANZI[ch]; if (!d) return;
   x.save(); x.translate(X, Y); x.scale(size / 1024, -size / 1024); x.translate(0, -900);
   x.fillStyle = color;
-  d.strokes.forEach((s, i) => { if (i < upto) x.fill(new Path2D(s)); });
+  // pen-drawn letters and numbers are lines of even width, so draw the centre line; a loop that crosses itself (8) stays solid
+  if (d.pen) { x.strokeStyle = color; x.lineWidth = d.pen * 2; x.lineCap = 'round'; x.lineJoin = 'round'; d.medians.forEach((m, i) => { if (i >= upto) return; x.beginPath(); x.moveTo(m[0][0], m[0][1]); m.slice(1).forEach(p => x.lineTo(p[0], p[1])); x.stroke(); }); }
+  else d.strokes.forEach((s, i) => { if (i < upto) x.fill(new Path2D(s)); });
   x.restore();
 }
 export function hanziTex(ch, o = {}) {
