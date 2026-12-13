@@ -7,10 +7,11 @@ workloadReplicas:
 
 metadata:
   name: bolo
+  appid: bolo
   title: Bolo 3D
   description: A learning app for young children with a 3D pet that levels up.
   icon: https://raw.githubusercontent.com/anduslim/Bolo3D/main/olares/icon.png
-  version: 1.1.1
+  version: 1.1.2
   categories:
   - Fun
   - Lifestyle
@@ -29,7 +30,7 @@ permission:
   appCache: false
 
 spec:
-  versionName: '1.1.1'
+  versionName: '1.1.2'
   fullDescription: |
     Bolo 3D is a learning app for young children. A 3D pet lives in a little room, learns with the child
     (maths, letters, tracing, Chinese characters), earns stars, shops on the street, keeps a star chart
@@ -39,6 +40,7 @@ spec:
   submitter: anduslim
   locale:
   - en-US
+  runAsUser: true
   supportArch:
   - amd64
   - arm64
@@ -55,4 +57,4 @@ options:
   dependencies:
   - name: olares
     type: system
-    version: '>=1.12.0-0'
+    version: '>=1.12.6-0'

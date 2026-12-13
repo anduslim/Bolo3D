@@ -4,7 +4,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: bolo-site
-  namespace: {{ .Release.Namespace }}
+  namespace: '{{ .Release.Namespace }}'
 binaryData:
   index.html.gz: {{ .Files.Get "app/index.html.gz.b64" | trim }}
 ---
@@ -12,7 +12,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: bolo
-  namespace: {{ .Release.Namespace }}
+  namespace: '{{ .Release.Namespace }}'
   labels: { io.kompose.service: bolo }
 spec:
   replicas: {{ .Values.workloads.bolo.replicaCount }}
@@ -26,9 +26,13 @@ spec:
         bolo/site: {{ .Files.Get "app/index.html.gz.b64" | sha256sum | trunc 16 | quote }}
     spec:
       enableServiceLinks: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
       initContainers:
         - name: unpack
-          image: docker.io/library/busybox:1.36
+          image: beclab/aboveos-busybox:1.37.0
           command: ["sh", "-c", "gunzip -c /src/index.html.gz > /site/index.html"]
           volumeMounts:
             - { name: src, mountPath: /src }
@@ -60,7 +64,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: bolo
-  namespace: {{ .Release.Namespace }}
+  namespace: '{{ .Release.Namespace }}'
 spec:
   selector: { io.kompose.service: bolo }
   ports:
