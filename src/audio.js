@@ -129,7 +129,7 @@ function pickVoices() {
   VOICES.zh = pref(zh, [v => /zh-CN|cmn/i.test(v.lang) && /Tingting|Ting-Ting|Google|Xiaoxiao/i.test(v.name), v => /zh-CN|cmn/i.test(v.lang), () => true]);
 }
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; }
-export function speak(text, lang = 'en', rate = 0.92) {
+function speakLocal(text, lang, rate) {
   return new Promise(res => {
     const est = 700 + text.length * (lang === 'zh' ? 330 : 70) / rate;
     let done = false; const fin = () => { if (!done) { done = true; res(); } };
@@ -142,7 +142,78 @@ export function speak(text, lang = 'en', rate = 0.92) {
     } catch (e) { setTimeout(fin, est); }
   });
 }
-export function hush() { try { speechSynthesis.cancel(); } catch (e) { } }
+
+/* Kokoro voice. On Olares the page carries <meta name="bolo-tts" content="/tts"> and Bolo's own nginx
+   passes /tts on to the Kokoro server on the same box. Anywhere else, or if a clip fails or takes more
+   than 4 s, the browser's own voice (speechSynthesis) reads instead. */
+const TTS = { off: false, el: null, stop: null, seq: 0, cache: new Map(), MAX: 300, WAIT: 4000 };
+const TTS_MODEL = 'speaches-ai/Kokoro-82M-v1.0-ONNX';
+const TTS_VOICE = { en: 'af_heart', zh: 'zf_xiaobei' };
+const SILENT = 'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+function ttsUrl() {
+  if (TTS.off || typeof document === 'undefined' || typeof fetch !== 'function' || !/^https?:$/.test(location.protocol)) return null;
+  const m = document.querySelector('meta[name="bolo-tts"]'); return m && m.content === '/tts' ? '/tts' : null;
+}
+function clipEl() { if (!TTS.el) { TTS.el = new Audio(); TTS.el.preload = 'auto'; } return TTS.el; }
+// phones only let a page play sound it started from a tap, so the first tap plays a moment of silence
+function unlock() { if (!ttsUrl()) return; const a = clipEl(); if (a.src) return; a.src = SILENT; a.play().catch(() => { }); }
+async function fetchClip(url, voice, text, speed) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: TTS_MODEL, voice, input: text, response_format: 'mp3', speed }) });
+  const type = r.headers.get('content-type') || '';
+  // no /tts here, or something that is not sound: stop asking for this visit
+  if ([403, 404, 405].includes(r.status) || (r.ok && !/audio|mpeg|octet-stream/i.test(type))) TTS.off = true;
+  if (!r.ok) throw new Error('tts ' + r.status);
+  const b = await r.blob(); if (!b.size) throw new Error('tts empty'); return b;
+}
+function clip(url, voice, text, speed) {
+  const key = voice + '|' + speed + '|' + text;
+  let p = TTS.cache.get(key);
+  if (p) { TTS.cache.delete(key); TTS.cache.set(key, p); return p; }
+  p = fetchClip(url, voice, text, speed); TTS.cache.set(key, p);
+  p.catch(() => { if (TTS.cache.get(key) === p) TTS.cache.delete(key); });
+  while (TTS.cache.size > TTS.MAX) TTS.cache.delete(TTS.cache.keys().next().value);
+  return p;
+}
+function stopClip() { const s = TTS.stop; TTS.stop = null; if (s) s(); }
+function playClip(blob) {
+  return new Promise((res, rej) => {
+    const a = clipEl(), url = URL.createObjectURL(blob); let done = false, guard = null;
+    const fin = err => {
+      if (done) return; done = true; clearTimeout(guard); a.onended = a.onerror = a.onloadedmetadata = null;
+      URL.revokeObjectURL(url); if (TTS.stop === stop) TTS.stop = null; err ? rej(err) : res();
+    };
+    const stop = () => { try { a.pause(); } catch (e) { } fin(); };
+    TTS.stop = stop;
+    a.onended = () => fin(); a.onerror = () => fin(new Error('audio'));
+    a.onloadedmetadata = () => { if (isFinite(a.duration)) { clearTimeout(guard); guard = setTimeout(() => fin(), a.duration * 1000 + 2500); } };
+    guard = setTimeout(() => fin(), 30000);
+    a.src = url; const pr = a.play(); if (pr && pr.catch) pr.catch(e => fin(e));
+  });
+}
+export function speak(text, lang = 'en', rate = 0.92) {
+  const url = muted.v ? null : ttsUrl();
+  if (!url) return speakLocal(text, lang, rate);
+  const my = ++TTS.seq; stopClip(); try { speechSynthesis.cancel(); } catch (e) { }
+  const voice = TTS_VOICE[lang] || TTS_VOICE.en, speed = Math.round(Math.min(1.5, Math.max(0.5, rate / 0.92)) * 100) / 100;
+  return new Promise(res => {
+    let settled = false;
+    const fallback = () => { if (my === TTS.seq) speakLocal(text, lang, rate).then(res); else res(); };
+    // a slow first clip (the model wakes up after a break) keeps loading and is cached for next time
+    const timer = setTimeout(() => { if (!settled) { settled = true; fallback(); } }, TTS.WAIT);
+    clip(url, voice, text, speed).then(blob => {
+      if (settled) return; settled = true; clearTimeout(timer);
+      if (my !== TTS.seq) return res();
+      playClip(blob).then(res, fallback);
+    }, () => { if (!settled) { settled = true; clearTimeout(timer); fallback(); } });
+  });
+}
+export function hush() { TTS.seq++; stopClip(); try { speechSynthesis.cancel(); } catch (e) { } }
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlock, { capture: true });
+  window.addEventListener('keydown', unlock, { capture: true });
+  // wake the Kokoro model early, so the first real line is quick
+  setTimeout(() => { const url = ttsUrl(); if (url) clip(url, TTS_VOICE.en, 'Hello!', 1).catch(() => { }); }, 1500);
+}
 
 /* ---------------- pure letter sounds (phonics), synthesised so each letter says only its sound ---------------- */
 function src(t, dur, f0) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * 0.9, t + dur); const v = AC.createOscillator(), vg = AC.createGain(); v.frequency.value = 5.5; vg.gain.value = f0 * 0.015; v.connect(vg); vg.connect(o.frequency); o.start(t); v.start(t); o.stop(t + dur + 0.1); v.stop(t + dur + 0.1); return o; }

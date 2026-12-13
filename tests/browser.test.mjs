@@ -188,3 +188,57 @@ for (const [w, h] of [[742, 295], [844, 390]]) {
     await page.close();
   });
 }
+
+// Read-aloud on Olares: the page carries the bolo-tts tag, lines go to /tts, repeats come from memory,
+// Chinese uses a Chinese voice, and a broken or missing /tts falls back to the browser's voice.
+test('read-aloud uses Kokoro at /tts and falls back to the browser voice', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace('<head>', '<head><meta name="bolo-tts" content="/tts">');
+  const n = 4000, wav = Buffer.concat([Buffer.from('RIFF'), Buffer.from(new Uint32Array([36 + n]).buffer), Buffer.from('WAVEfmt '),
+    Buffer.from(new Uint32Array([16]).buffer), Buffer.from(new Uint16Array([1, 1]).buffer), Buffer.from(new Uint32Array([8000, 8000]).buffer),
+    Buffer.from(new Uint16Array([1, 8]).buffer), Buffer.from('data'), Buffer.from(new Uint32Array([n]).buffer), Buffer.alloc(n, 128)]);
+  const page = await browser.newPage(); await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const calls = []; let mode = 'ok';
+  await page.setRequestInterception(true);
+  page.on('request', req => {
+    const u = new URL(req.url());
+    if (u.host !== 'bolo.test') return req.continue();
+    if (u.pathname === '/tts') {
+      calls.push({ method: req.method(), body: JSON.parse(req.postData() || '{}') });
+      if (mode === 'down') return req.respond({ status: 502, contentType: 'text/html', body: 'bad gateway' });
+      if (mode === 'slow') return void setTimeout(() => req.respond({ status: 200, contentType: 'audio/wav', body: wav }), 5000);
+      return req.respond({ status: 200, contentType: 'audio/wav', body: wav });
+    }
+    return req.respond({ status: 200, contentType: 'text/html', body: html });
+  });
+  await page.evaluateOnNewDocument(() => {
+    window.__spoken = [];
+    const f = { speak(u) { window.__spoken.push(u.text); setTimeout(() => u.onend && u.onend(), 50); }, cancel() { }, getVoices() { return []; }, onvoiceschanged: null };
+    Object.defineProperty(window, 'speechSynthesis', { value: f });
+    localStorage.setItem('bolo3d.v1', JSON.stringify({ stars: 5, done: {}, stage: 0, outfit: {}, seen: true, won: [], log: {}, pet: { species: 'bolo', color: 0, name: 'Bolo' } }));
+  });
+  await page.goto('http://bolo.test/', { waitUntil: 'load', timeout: 90000 });
+  await page.waitForFunction(() => window.__app && window.__app.say, { timeout: 60000 });
+  await page.touchscreen.tap(420, 200); await sl(2000);
+  const warm = calls.length; // the model is woken once on load
+  await page.evaluate(() => window.__app.say('Hello Zayn', { quiet: true }));
+  await page.evaluate(() => window.__app.say('Hello Zayn', { quiet: true }));
+  await page.evaluate(() => window.__app.say('你好', { lang: 'zh', quiet: true }));
+  const used = calls.slice(warm);
+  assert.equal(used.length, 2, 'the repeated line comes from memory');
+  assert.deepEqual(used[0].body, { model: 'speaches-ai/Kokoro-82M-v1.0-ONNX', voice: 'af_heart', input: 'Hello Zayn', response_format: 'mp3', speed: 1 });
+  assert.equal(used[1].body.voice, 'zf_xiaobei');
+  assert.deepEqual(await page.evaluate(() => window.__spoken), [], 'Kokoro read every line');
+  mode = 'down';
+  await page.evaluate(() => window.__app.say('Good job', { quiet: true }));
+  assert.deepEqual(await page.evaluate(() => window.__spoken), ['Good job'], 'a failed clip is read by the browser');
+  mode = 'slow'; // the model waking up after a break: the browser reads now, the clip is kept for next time
+  await page.evaluate(() => window.__app.say('Well done', { quiet: true }));
+  assert.deepEqual(await page.evaluate(() => window.__spoken), ['Good job', 'Well done']);
+  await sl(2500); mode = 'ok';
+  await page.evaluate(() => window.__app.say('Well done', { quiet: true }));
+  assert.deepEqual(await page.evaluate(() => window.__spoken), ['Good job', 'Well done'], 'the slow clip was kept');
+  assert.deepEqual(errors, []);
+  await page.close();
+});

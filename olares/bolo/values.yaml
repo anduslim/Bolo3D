@@ -1,3 +1,8 @@
 workloads:
   bolo:
     replicaCount: 1
+# Read-aloud: Bolo's nginx passes /tts on to this Kokoro (OpenAI-style speech) server on the same Olares.
+# Leave host empty to use only the browser's own voice.
+tts:
+  host: a8259cf22.anduslim.olares.com
+  path: /v1/audio/speech

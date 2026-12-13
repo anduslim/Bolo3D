@@ -8,6 +8,43 @@ metadata:
 binaryData:
   index.html.gz: {{ .Files.Get "app/index.html.gz.b64" | trim }}
 ---
+# nginx for the nginx-unprivileged image (port 8080). /tts passes read-aloud requests on to the
+# Kokoro server on this Olares, which the child's browser cannot reach itself. __RESOLVER__ is
+# filled in at start-up from the pod's /etc/resolv.conf.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bolo-nginx
+  namespace: '{{ .Release.Namespace }}'
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      server_name _;
+      root /usr/share/nginx/html;
+      location / {
+        index index.html;
+      }
+{{- if .Values.tts.host }}
+      location = /tts {
+        limit_except POST { deny all; }
+        client_max_body_size 8k;
+        resolver __RESOLVER__ valid=60s ipv6=off;
+        resolver_timeout 5s;
+        set $tts_upstream https://{{ .Values.tts.host }}{{ .Values.tts.path }};
+        proxy_pass $tts_upstream;
+        proxy_ssl_server_name on;
+        proxy_set_header Host {{ .Values.tts.host }};
+        proxy_set_header Content-Type application/json;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_hide_header Set-Cookie;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+      }
+{{- end }}
+    }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -24,15 +61,32 @@ spec:
       labels: { io.kompose.service: bolo }
       annotations:
         bolo/site: {{ .Files.Get "app/index.html.gz.b64" | sha256sum | trunc 16 | quote }}
+        bolo/conf: {{ printf "%s%s%s" .Chart.Version .Values.tts.host .Values.tts.path | sha256sum | trunc 16 | quote }}
     spec:
       enableServiceLinks: false
+      # Only fsGroup on the pod: Olares adds a network setup container to every app pod that runs as root.
+      securityContext:
+        fsGroup: 1000
       initContainers:
         - name: unpack
           image: beclab/aboveos-busybox:1.37.0
-          command: ["sh", "-c", "gunzip -c /src/index.html.gz > /site/index.html"]
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              gunzip -c /src/index.html.gz > /site/index.html
+              ns=$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)
+              case "$ns" in *:*) ns="[$ns]" ;; "") ns=127.0.0.1 ;; esac
+              sed "s#__RESOLVER__#$ns#" /conf-src/default.conf > /conf/default.conf
+{{- if .Values.tts.host }}
+              sed -i 's#<head>#<head><meta name="bolo-tts" content="/tts">#' /site/index.html
+{{- end }}
           volumeMounts:
             - { name: src, mountPath: /src }
             - { name: site, mountPath: /site }
+            - { name: conf-src, mountPath: /conf-src }
+            - { name: conf, mountPath: /conf }
           # Non-root is set per container, not on the pod: Olares adds its own network
           # setup container to every app pod, and that one has to run as root.
           securityContext:
@@ -50,6 +104,7 @@ spec:
             - { name: http, containerPort: 8080, protocol: TCP }
           volumeMounts:
             - { name: site, mountPath: /usr/share/nginx/html, readOnly: true }
+            - { name: conf, mountPath: /etc/nginx/conf.d, readOnly: true }
           readinessProbe:
             httpGet: { path: /, port: 8080 }
             initialDelaySeconds: 2
@@ -69,6 +124,10 @@ spec:
           configMap: { name: bolo-site }
         - name: site
           emptyDir: { sizeLimit: 16Mi }
+        - name: conf-src
+          configMap: { name: bolo-nginx }
+        - name: conf
+          emptyDir: { sizeLimit: 1Mi }
 ---
 apiVersion: v1
 kind: Service
