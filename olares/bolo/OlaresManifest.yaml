@@ -11,7 +11,7 @@ metadata:
   title: Bolo 3D
   description: A learning app for young children with a 3D pet that levels up.
   icon: https://raw.githubusercontent.com/anduslim/Bolo3D/main/olares/icon.png
-  version: 1.1.7
+  version: 1.1.9
   categories:
   - Fun
   - Lifestyle
@@ -30,11 +30,11 @@ permission:
   appCache: false
 
 spec:
-  versionName: '1.1.7'
+  versionName: '1.1.9'
   fullDescription: |
     Bolo 3D is a learning app for young children. A 3D pet lives in a little room, learns with the child
     (maths, letters, tracing, Chinese characters), earns stars, shops on the street, keeps a star chart
-    of good jobs and reads picture books aloud. Progress is saved in the browser, or on this Olares under a profile name so it opens in any browser.
+    of good jobs, reads picture books aloud and meets friends' pets at the playground (with a Christmas tree and snow in December). Progress is saved in the browser, or on this Olares under a profile name so it opens in any browser.
   developer: anduslim
   sourceCode: https://github.com/anduslim/Bolo3D
   submitter: anduslim
@@ -46,12 +46,12 @@ spec:
   - arm64
   accelerator:
   - mode: cpu
-    requiredMemory: 32Mi
-    limitedMemory: 128Mi
+    requiredMemory: 64Mi
+    limitedMemory: 256Mi
     requiredDisk: 16Mi
     limitedDisk: 64Mi
-    requiredCpu: 20m
-    limitedCpu: 200m
+    requiredCpu: 30m
+    limitedCpu: 400m
 
 options:
   dependencies:

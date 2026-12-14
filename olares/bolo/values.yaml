@@ -6,3 +6,7 @@ workloads:
 tts:
   host: a8259cf22.anduslim.olares.com
   path: /v1/audio/speech
+# Playground: a small helper next to nginx lets pets on different devices meet and share the sandpit.
+# Set enabled to false to keep the playground for one child at a time.
+play:
+  enabled: true

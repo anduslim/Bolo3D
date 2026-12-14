@@ -9,6 +9,8 @@ import { openVid } from './videoui.js';
 import { toon, withOutline, rnd, pick } from './util.js';
 import { sfx } from './audio.js';
 import { shopPlan, purse } from './money.js';
+import { playCount, playUrl } from './playnet.js';
+import { isXmas, lightString, twinkle, wreath, candyStripe, Snow } from './xmas.js';
 
 export const FOODS = ['apple', 'banana', 'strawberry', 'carrot', 'cookie'];
 export const TOYS = ['balloon', 'duck', 'top', 'hat', 'cup'];
@@ -73,9 +75,44 @@ function building(o) {
   const sign = plate(o.sign, { w: o.w * 0.78, h: 0.46, bg: o.signBg || '#ffffff', color: o.signCol || '#24233d', border: o.signBorder }); sign.position.set(0, o.h - 0.38, 0.72); g.add(sign);
   if (o.awning) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, o.w, 16, 1, false, 0, Math.PI), toon(o.awning)); a.rotation.z = Math.PI / 2; a.position.set(0, 1.62, 0.8); g.add(a); }
   if (o.icon) { const ic = o.icon; ic.position.set(0, o.h + 0.62, 0.1); g.add(ic); g.userData.icon = ic; }
-  return g;
+  g.userData.dims = { w: o.w, h: o.h }; return g;
 }
 function lamp() { const g = new THREE.Group(); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.4, 10), toon(0x5b5a7a)); p.position.y = 1.2; const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), toon(0xfff3b0, { emissive: 0x665a20 })); l.position.y = 2.45; g.add(p, l); shadowAll(g); return g; }
+/* the playground gate: an arch with a little slide and swing peeking out behind it */
+function gate() {
+  const g = new THREE.Group();
+  for (const x of [-0.95, 0.95]) g.add(at(box(0.26, 2.3, 0.26, 0xff7a3d, 0.05), x, 1.15, 0.5));
+  const top = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.13, 10, 28, Math.PI), toon(0xff7a3d, { rim: 0.3 })); top.position.set(0, 2.3, 0.5); g.add(top);
+  const sign = plate('PLAYGROUND', { w: 2.0, h: 0.42, bg: '#ffd23f', color: '#24233d', border: '#c98a00' }); sign.position.set(0, 2.05, 0.66); g.add(sign);
+  // behind: a slide and a swing frame
+  const rod = (a, b, r, col) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), toon(col)); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); return m; };
+  const ch = box(1.5, 0.06, 0.45, 0xffc83a, 0.02); ch.position.set(0.3, 0.8, -0.4); ch.rotation.z = -0.62; g.add(ch);
+  g.add(rod(V(-0.35, 0, -0.4), V(-0.35, 1.25, -0.4), 0.05, 0x2f7df6));
+  for (const x of [-1.25, -0.6]) g.add(rod(V(x, 0, -0.9), V(x, 1.8, -0.9), 0.05, 0x3dbe6a));
+  g.add(rod(V(-1.3, 1.8, -0.9), V(-0.55, 1.8, -0.9), 0.05, 0x26944d));
+  const seat = box(0.36, 0.06, 0.24, 0x8a5cf6, 0.02); seat.position.set(-0.92, 0.55, -0.9); g.add(seat);
+  for (const dx of [-0.14, 0.14]) g.add(rod(V(-0.92 + dx, 1.8, -0.9), V(-0.92 + dx, 0.58, -0.9), 0.012, 0x5b5a7a));
+  const sand = box(1.0, 0.12, 0.6, 0xf3dc9a, 0.03); sand.position.set(0.9, 0.06, -0.85); g.add(sand);
+  shadowAll(g); return g;
+}
+/* a round badge with how many pets are at the playground right now */
+function petBadge() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); s.scale.set(1.3, 0.65, 1);
+  s.userData.show = n => {
+    const x = c.getContext('2d'), W = c.width, H = c.height; x.clearRect(0, 0, W, H);
+    x.fillStyle = n > 0 ? '#ff5c8a' : '#ffffff'; x.beginPath(); x.roundRect(6, 6, W - 12, H - 12, (H - 12) / 2); x.fill();
+    x.lineWidth = 8; x.strokeStyle = n > 0 ? '#c83a68' : '#9aa3b5'; x.stroke();
+    // a paw
+    x.fillStyle = n > 0 ? '#ffffff' : '#9aa3b5';
+    x.beginPath(); x.ellipse(70, 74, 20, 17, 0, 0, 7); x.fill();
+    [[44, 52], [58, 36], [82, 36], [96, 52]].forEach(([px, py]) => { x.beginPath(); x.arc(px, py, 9, 0, 7); x.fill(); });
+    x.font = `800 72px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 170, 70);
+    t.needsUpdate = true;
+  };
+  s.userData.show(0); return s;
+}
 function streetSet(g, o = {}) {
   g.lights({ bg: 0xbfe3ff }); g.backdrop('#8fd0ff', '#d8f0ff', -9);
   g.ground(0x9be07a);
@@ -89,8 +126,8 @@ function streetSet(g, o = {}) {
 export class Street extends Game {
   constructor() {
     super({ s: 'street' }); streetSet(this);
-    this.petAt = [0, 1.05]; this.world.bounds = [-5.6, 5.6, 0.5, 1.2];
-    this.cam = { pos: V(0, 3.0, 9.6), look: V(0, 1.2, 0), fov: 38 };
+    this.petAt = [0, 1.05]; this.world.bounds = [-6.2, 6.2, 0.5, 1.2];
+    this.cam = { pos: V(0, 3.0, 10.2), look: V(0, 1.2, 0), fov: 38 };
     const bankIcon = bigStar(); bankIcon.scale.setScalar(1.3);
     const shopIcon = model('apple'); shopIcon.scale.setScalar(1.5);
     const toyIcon = model('balloon'); toyIcon.scale.setScalar(0.9);
@@ -98,24 +135,50 @@ export class Street extends Game {
     vs[0].userData.draw((x, W, H) => { x.fillStyle = '#7a4fe0'; x.fillRect(0, 0, W, H); x.fillStyle = '#ff3d3d'; x.beginPath(); x.roundRect(W / 2 - 70, H / 2 - 52, 140, 104, 30); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(W / 2 - 18, H / 2 - 30); x.lineTo(W / 2 + 32, H / 2); x.lineTo(W / 2 - 18, H / 2 + 30); x.closePath(); x.fill(); }); vidIcon.position.y = -0.3;
     const vidIconG = new THREE.Group(); vidIconG.add(vidIcon);
     this.spots = {
-      bank: { x: -4.8, b: building({ w: 2.6, h: 2.5, col: 0x8fb8ff, roof: 0x2f5fb8, sign: 'BANK', signBg: '#2f5fb8', signCol: '#ffffff', signBorder: '#1f3b6e', icon: bankIcon }) },
-      shop: { x: -1.6, b: building({ w: 2.8, h: 2.4, col: 0xfff1d6, roof: 0x3dbe6a, sign: 'SUPERMARKET', signBg: '#3dbe6a', signCol: '#ffffff', signBorder: '#26944d', awning: 0x3dbe6a, icon: shopIcon }) },
-      toys: { x: 1.6, b: building({ w: 2.6, h: 2.5, col: 0xffd6e8, roof: 0xff5c8a, sign: 'TOY SHOP', signBg: '#ff5c8a', signCol: '#ffffff', signBorder: '#c83a68', awning: 0xffc0d6, icon: toyIcon }) },
-      videos: { x: 4.8, b: building({ w: 2.6, h: 2.5, col: 0xe3d6ff, roof: 0x8a5cf6, sign: 'VIDEOS', signBg: '#8a5cf6', signCol: '#ffffff', signBorder: '#6a3fd0', awning: 0xc7b6f2, icon: vidIconG }) }
+      bank: { x: -5.4, b: building({ w: 2.35, h: 2.5, col: 0x8fb8ff, roof: 0x2f5fb8, sign: 'BANK', signBg: '#2f5fb8', signCol: '#ffffff', signBorder: '#1f3b6e', icon: bankIcon }) },
+      shop: { x: -2.7, b: building({ w: 2.5, h: 2.4, col: 0xfff1d6, roof: 0x3dbe6a, sign: 'SUPERMARKET', signBg: '#3dbe6a', signCol: '#ffffff', signBorder: '#26944d', awning: 0x3dbe6a, icon: shopIcon }) },
+      toys: { x: 0, b: building({ w: 2.35, h: 2.5, col: 0xffd6e8, roof: 0xff5c8a, sign: 'TOY SHOP', signBg: '#ff5c8a', signCol: '#ffffff', signBorder: '#c83a68', awning: 0xffc0d6, icon: toyIcon }) },
+      videos: { x: 2.7, b: building({ w: 2.35, h: 2.5, col: 0xe3d6ff, roof: 0x8a5cf6, sign: 'VIDEOS', signBg: '#8a5cf6', signCol: '#ffffff', signBorder: '#6a3fd0', awning: 0xc7b6f2, icon: vidIconG }) },
+      play: { x: 5.4, b: gate() }
     };
     for (const [k, s] of Object.entries(this.spots)) { s.b.position.set(s.x, 0, -1.4); this.scene.add(s.b); this.tappable(s.b, () => this.visit(k)); }
-    for (const x of [-6.4, -3.2, 0, 3.2, 6.4]) this.add(lamp(), x, 0, -0.35);
+    for (const x of [-4.05, -1.35, 1.35, 4.05]) this.add(lamp(), x, 0, -0.35);
+    if (isXmas()) this.buildXmas();
+    this.badge = petBadge(); this.badge.position.set(5.4, 1.35, -0.6); this.badge.visible = false; this.scene.add(this.badge);
     this.toyG = new THREE.Group(); this.scene.add(this.toyG);
+  }
+  /* Christmas: snow on the roofs, lights under them, candy-cane lamps with wreaths, and falling snow */
+  buildXmas() {
+    this.xlights = [];
+    for (const s of Object.values(this.spots)) {
+      const d = s.b.userData.dims; if (!d) continue;
+      const cap = new THREE.Mesh(new RoundedBoxGeometry(d.w + 0.36, 0.09, 1.66, 2, 0.04), toon(0xffffff, { rim: 0.3 })); cap.position.set(0, d.h + 0.27, 0); s.b.add(cap);
+      const pts = []; for (let k = 0; k <= 4; k++) pts.push(V(-d.w / 2 - 0.1 + (d.w + 0.2) * k / 4, d.h - 0.04, 0.84));
+      const l = lightString(pts, 0.2, 0.05, 0.034); s.b.add(l); this.xlights.push(l);
+    }
+    const gate = this.spots.play.b, w = wreath(0.22); w.position.set(0, 3.25, 0.62); gate.add(w);
+    const arch = []; for (let k = 0; k <= 8; k++) { const a = Math.PI * k / 8; arch.push(V(Math.cos(a) * 1.1, 2.3 + Math.sin(a) * 1.1, 0.5)); }
+    const al = lightString(arch, 0.22, 0.0, 0.04); gate.add(al); this.xlights.push(al);
+    for (const x of [-4.05, -1.35, 1.35, 4.05]) { this.add(candyStripe(2.25), x, 0.05, -0.35); const wr = wreath(0.16); wr.position.set(x, 1.75, -0.27); this.scene.add(wr); }
+    this.snow = new Snow(this.scene, { n: 200, x: [-8, 8], y: [0, 5.5], z: [-1.8, 4.5] });
   }
   enter() {
     super.enter(); const S = app.S; app.pet.root.scale.setScalar(0.78);
     this.toyG.clear(); (S.toys || []).slice(-6).forEach((k, i) => { const t = model(k); t.scale.setScalar(0.7); t.position.set(-0.5 + (i % 3) * 0.55 + (i > 2 ? 0.25 : 0), 0.3, 1.25 + (i > 2 ? 0.35 : 0)); t.rotation.y = rnd(-0.5, 0.5); shadowAll(t); this.toyG.add(t); });
-    this.hud(); this.moving = false;
+    this.hud(); this.moving = false; $('#sTitle').textContent = 'Our street';
+    this.badge.visible = false; this.pollPets();
     setTimeout(() => { if (app.cur === this) { app.pet.say('hello'); app.pet.wave = 1.4; this.say(S.streetSeen ? 'Where shall we go?' : 'This is our street! Swap your stars for coins at the bank, then go shopping.').catch(() => { }); S.streetSeen = 1; app.save(); } }, 600);
   }
-  exit() { super.exit(); app.pet.root.scale.setScalar(1); }
+  exit() { super.exit(); app.pet.root.scale.setScalar(1); clearTimeout(this.pollT); }
+  async pollPets() {
+    clearTimeout(this.pollT); if (!playUrl() || app.cur !== this) return;
+    const n = await playCount(); if (app.cur !== this) return;
+    if (n === null) this.badge.visible = false; else { if (!this.badge.visible || n !== this.petsN) { this.badge.userData.show(n); if (this.badge.visible && n > (this.petsN || 0)) this.bounce(this.badge, 0.25); } this.badge.visible = true; this.petsN = n; }
+    this.pollT = setTimeout(() => this.pollPets(), 4000);
+  }
   hud() { $('#sCoins span').textContent = wallet(); $('#sStars span').textContent = app.S.stars; }
-  tick(dt, t) { for (const s of Object.values(this.spots)) { const ic = s.b.userData.icon; if (ic) { ic.rotation.y = t * 1.2; ic.position.y = s.b.userData.iy || (s.b.userData.iy = ic.position.y); ic.position.y += Math.sin(t * 2 + s.x) * 0.06; } } }
+  tick(dt, t) { for (const s of Object.values(this.spots)) { const ic = s.b.userData.icon; if (ic) { ic.rotation.y = t * 1.2; ic.position.y = s.b.userData.iy || (s.b.userData.iy = ic.position.y); ic.position.y += Math.sin(t * 2 + s.x) * 0.06; } }
+    if (this.snow) { this.snow.update(dt, t); this.xlights.forEach((l, i) => twinkle(l.userData.lights, t + i * 0.7)); } }
   async visit(k) {
     if (this.moving) return; const S = app.S, pet = app.pet, s = this.spots[k];
     const no = msg => { sfx.wrong(); pet.sad(); this.wobble(s.b); this.say(msg).catch(() => { }); };
@@ -127,6 +190,7 @@ export class Street extends Game {
     try { await this.until(() => pet.grounded && pet.mode === 'idle' && Math.abs(pet.pos.x - s.x) < 0.4); } catch (e) { return; }
     pet.say('whee'); await this.wait(350).catch(() => { });
     if (app.cur !== this) return;
+    if (k === 'play') { this.moving = false; app.go('playground'); return; }
     if (k === 'videos') { this.moving = false; openVid('shop', () => { this.hud(); pet.cheer && pet.cheer(0.5); }); return; }
     app.go({ bank: 'BK1', shop: 'SH1', toys: 'SH2' }[k], 'street');
   }

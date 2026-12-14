@@ -14,6 +14,7 @@ import { ensure as ensureChart } from './chart.js';
 import { MapScene, ACT, ORDER } from './map.js';
 import { GAMES } from './games.js';
 import { Street } from './games_street.js';
+import { Playground } from './games_play.js';
 import { Hub, LEARN } from './learn.js';
 import { TOPIC } from './curriculum.js';
 import { storeMode, profileName, checkOnLoad, useProfile, leaveProfile, queueSave, onState, clean } from './profile.js';
@@ -433,6 +434,7 @@ const ROOM = {
 const MAP = new MapScene();
 const HUB = new Hub();
 const STREET = new Street();
+const PLAY = new Playground();
 app.cur = ROOM;
 function setUI(mode) { document.body.dataset.mode = mode; delete document.body.dataset.g; }
 function fadeSwap(fn) {
@@ -454,6 +456,7 @@ function swapTo(where, arg) {
     if (where === 'room') { app.cur = ROOM; ROOM.enter(); setUI('room'); }
     else if (where === 'map') { app.cur = MAP; MAP.enter(arg); setUI('map'); }
     else if (where === 'street') { app.cur = STREET; STREET.enter(); setUI('street'); }
+    else if (where === 'playground') { app.cur = PLAY; PLAY.enter(); setUI('street'); }
     else if (where === 'learn') { app.cur = HUB; HUB.enter(); setUI('learn'); LEARN.show(arg || {}); }
     else { // a game
       const def = ACT[where]; const G = GAMES[def.s];
@@ -507,7 +510,7 @@ $('#gHome').onclick = () => { sfx.click(); go(app.cur.from || 'map'); };
 $('#gAgain').onclick = () => { sfx.click(); sayAgain(); };
 $('#mPar').innerHTML = KEY; $('#mPar').onclick = () => openParents({ map: app.cur && app.cur.topic, refresh: () => { if (app.cur && app.cur.build) app.cur.build(); } });
 $('#mHome').onclick = () => { sfx.click(); go('learn', app.topic ? { view: 'topic', topic: app.topic } : { view: 'subjects' }); };
-$('#sHome').onclick = () => { sfx.click(); go('room'); };
+$('#sHome').onclick = () => { sfx.click(); go(app.cur === PLAY ? 'street' : 'room'); };
 $('#bMap').onclick = () => { audioInit(); sfx.click(); go('learn', { view: 'subjects' }); };
 document.querySelectorAll('[data-care]').forEach(b => b.onclick = () => { audioInit(); sfx.click(); go(b.dataset.care, 'room'); });
 setUI('room');
