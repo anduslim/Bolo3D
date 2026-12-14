@@ -135,8 +135,8 @@ export class Brush extends Game {
   inkPart(ch, k, upto) {
     const d = HANZI[ch]; const m = d.medians[k]; const x = this.cx;
     x.save(); x.translate(X0, X0); x.scale(SZ / 1024, -SZ / 1024); x.translate(0, -900);
-    x.clip(new Path2D(d.strokes[k]));
-    x.strokeStyle = '#e2412f'; x.lineWidth = 150; x.lineCap = 'round'; x.lineJoin = 'round';
+    if (!d.pen) x.clip(new Path2D(d.strokes[k]));
+    x.strokeStyle = '#e2412f'; x.lineWidth = d.pen ? d.pen * 2 : 150; x.lineCap = 'round'; x.lineJoin = 'round';
     x.beginPath(); x.moveTo(m[0][0], m[0][1]);
     const n = Math.floor(upto); for (let i = 1; i <= Math.min(n, m.length - 1); i++) x.lineTo(m[i][0], m[i][1]);
     if (n < m.length - 1) { const f = upto - n, a = m[n], b = m[n + 1]; x.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); }
@@ -155,8 +155,16 @@ export class Brush extends Game {
     for (let k = 0; k < n; k++) {
       const m = HANZI[ch].medians[k]; const s = STK(ch)[k];
       if (this.latin) this.say(LETTER_HINT[ch][k], { cap: `<b>${ch}</b> · ${LETTER_HINT[ch][k]}` }).catch(() => { }); else this.say(s, { lang: 'zh', cap: `<span class="zh">${s}</span> ${STROKE_INFO[s][0]} · ${STROKE_INFO[s][1]}` }).catch(() => { });
-      for (let f = 0; f <= (m.length - 1) * 8; f++) { const u = f / 8; this.redraw(ch, k, true, { k, upto: u }); const i = Math.min(m.length - 2, Math.floor(u)), q = u - i; this.brushTo(m[i][0] + (m[i + 1][0] - m[i][0]) * q, m[i][1] + (m[i + 1][1] - m[i][1]) * q); await this.wait(40); }
-      this.redraw(ch, k + 1); sfx.ink(); await this.wait(700);
+      // draw at an even pace along the stroke: about 3 s for a full 8, never under 1 s
+      const cum = [0]; for (let i = 1; i < m.length; i++) cum.push(cum[i - 1] + Math.hypot(m[i][0] - m[i - 1][0], m[i][1] - m[i - 1][1]));
+      const len = cum[cum.length - 1] || 1, dur = Math.max(1000, Math.min(4000, len * 1.6)), t0 = performance.now();
+      for (; ;) {
+        const t = Math.min(1, (performance.now() - t0) / dur), want = t * len; let i = 0; while (i < m.length - 2 && cum[i + 1] < want) i++;
+        const q = Math.min(1, (want - cum[i]) / ((cum[i + 1] - cum[i]) || 1)), u = i + q;
+        this.redraw(ch, k, true, { k, upto: u }); this.brushTo(m[i][0] + (m[i + 1][0] - m[i][0]) * q, m[i][1] + (m[i + 1][1] - m[i][1]) * q);
+        if (t >= 1) break; await this.wait(30);
+      }
+      this.redraw(ch, k + 1); sfx.ink(); await this.wait(500);
     }
   }
   down(e) {

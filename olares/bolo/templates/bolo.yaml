@@ -1,3 +1,4 @@
+{{- $data := "" }}{{- if .Values.userspace }}{{- $data = .Values.userspace.appData | default "" }}{{- end }}
 # The whole app is one HTML file. It ships inside the chart (gzipped) in a ConfigMap,
 # an init container unpacks it, and nginx serves it. No custom image or registry is needed.
 apiVersion: v1
@@ -48,6 +49,20 @@ data:
         proxy_read_timeout 30s;
       }
 {{- end }}
+{{- if $data }}
+      # Profiles: progress saved under a profile name, so another browser can open it.
+      # One JSON file per profile, named by a SHA-256 the page works out; only GET and PUT.
+      location ~ "^/profiles/[0-9a-f]{64}\.json$" {
+        root /data;
+        limit_except GET PUT { deny all; }
+        dav_methods PUT;
+        create_full_put_path on;
+        dav_access user:rw;
+        client_max_body_size 512k;
+        add_header Cache-Control "no-store" always;
+      }
+      location /profiles/ { return 404; }
+{{- end }}
     }
 ---
 apiVersion: apps/v1
@@ -66,7 +81,7 @@ spec:
       labels: { io.kompose.service: bolo }
       annotations:
         bolo/site: {{ .Files.Get "app/index.html.gz.b64" | sha256sum | trunc 16 | quote }}
-        bolo/conf: {{ printf "%s%s%s" .Chart.Version .Values.tts.host .Values.tts.path | sha256sum | trunc 16 | quote }}
+        bolo/conf: {{ printf "%s%s%s%s" .Chart.Version .Values.tts.host .Values.tts.path $data | sha256sum | trunc 16 | quote }}
     spec:
       enableServiceLinks: false
       # Only fsGroup on the pod: Olares adds a network setup container to every app pod that runs as root.
@@ -87,11 +102,19 @@ spec:
 {{- if .Values.tts.host }}
               sed -i 's#<head>#<head><meta name="bolo-tts" content="/tts">#' /site/index.html
 {{- end }}
+{{- if $data }}
+              # tell the page whether profiles can be saved here (the folder must be writable by uid 1000)
+              if touch /data/.bolo-write-test 2>/dev/null && rm -f /data/.bolo-write-test; then store=/profiles/; else store=off; echo "bolo: /data is not writable, profiles are off"; ls -ld /data; fi
+              sed -i "s#<head>#<head><meta name=\"bolo-store\" content=\"$store\">#" /site/index.html
+{{- end }}
           volumeMounts:
             - { name: src, mountPath: /src }
             - { name: site, mountPath: /site }
             - { name: conf-src, mountPath: /conf-src }
             - { name: conf, mountPath: /conf }
+{{- if $data }}
+            - { name: store, mountPath: /data }
+{{- end }}
           # Non-root is set per container, not on the pod: Olares adds its own network
           # setup container to every app pod, and that one has to run as root.
           securityContext:
@@ -110,6 +133,9 @@ spec:
           volumeMounts:
             - { name: site, mountPath: /usr/share/nginx/html, readOnly: true }
             - { name: conf, mountPath: /etc/nginx/conf.d, readOnly: true }
+{{- if $data }}
+            - { name: store, mountPath: /data }
+{{- end }}
           readinessProbe:
             httpGet: { path: /, port: 8080 }
             initialDelaySeconds: 2
@@ -133,6 +159,10 @@ spec:
           configMap: { name: bolo-nginx }
         - name: conf
           emptyDir: { sizeLimit: 1Mi }
+{{- if $data }}
+        - name: store
+          hostPath: { path: '{{ $data }}', type: DirectoryOrCreate }
+{{- end }}
 ---
 apiVersion: v1
 kind: Service

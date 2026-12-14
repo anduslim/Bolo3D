@@ -7,34 +7,42 @@ export const LEVELS = [
   { k: 'h', name: 'Hard', scene: 'desert', col: '#e8933a', dark: '#b0631a', reward: 'evolve' }];
 const zh4a = ['日', '月', '山', '火'], zh4b = ['水', '木', '鱼', '鸟'];
 export const SUBJECTS = [
-  { id: 'ma', name: 'Maths', col: '#f2a900', dark: '#b87d00', icon: 'num', blurb: 'Numbers to 10, adding, taking away, shapes and patterns', topics: [
-    { id: 'ma1', name: 'Numbers to 1000', goal: 'Count to 10, then in tens to 100 and hundreds to 1000', icon: 'num110', levels: [
-      { goal: 'Numbers 1 to 5', acts: [
+  { id: 'ma', name: 'Maths', col: '#f2a900', dark: '#b87d00', icon: 'num', blurb: 'Numbers to 1000, adding, taking away, shapes and patterns', topics: [
+    { id: 'ma1', name: 'Numbers to 1000', goal: 'Easy: 1 to 10. Medium: 11 to 100. Hard: 100 to 1000', icon: 'num110', levels: [
+      // easy: counting things, popping, feeding, hopping and writing 1 to 10
+      { goal: 'Numbers 1 to 10', acts: [
         { t: 'Count the apples', s: 'count', rounds: 3, icon: 'apple', opt: { plan: [2, 4, 3] } },
         { t: 'Number balloons', s: 'spot', rounds: 4, icon: 'balloon', opt: { range: [1, 5] } },
         { t: 'Feed Bolo', s: 'feed', rounds: 2, icon: 'strawberry', opt: { plan: [3, 5] } },
-        { t: 'Stepping stones', s: 'steps', rounds: 2, icon: 'stones', opt: { range: [1, 5] } },
-        { t: 'Count again', s: 'count', rounds: 3, icon: 'apple', opt: { plan: [5, 1, 4] } },
         { t: 'Write 1, 2 and 3', s: 'brush', rounds: 3, icon: 'pennum', opt: { latin: true, chars: ['1', '2', '3'] } },
-        { t: 'Write 4 and 5', s: 'brush', rounds: 2, icon: 'pennum', opt: { latin: true, chars: ['4', '5'] } }],
-        ch: { kinds: ['count', 'spot', 'next'], opt: { range: [1, 5] } } },
-      { goal: 'Numbers 6 to 10', acts: [
-        { t: 'Count the apples', s: 'count', rounds: 3, icon: 'apple', opt: { plan: [6, 8, 7] } },
-        { t: 'Number balloons', s: 'spot', rounds: 4, icon: 'balloon', opt: { range: [6, 10] } },
-        { t: 'Feed Bolo', s: 'feed', rounds: 2, icon: 'strawberry', opt: { plan: [6, 8] } },
-        { t: 'Stepping stones', s: 'steps', rounds: 2, icon: 'stones', opt: { range: [6, 10] } },
-        { t: 'Count to ten', s: 'count', rounds: 3, icon: 'apple', opt: { plan: [9, 10, 7] } },
+        { t: 'Write 4 and 5', s: 'brush', rounds: 2, icon: 'pennum', opt: { latin: true, chars: ['4', '5'] } },
+        { t: 'Count to ten', s: 'count', rounds: 3, icon: 'apple', opt: { plan: [6, 8, 10] } },
+        { t: 'Balloons 6 to 10', s: 'spot', rounds: 4, icon: 'balloon', opt: { range: [6, 10] } },
+        { t: 'Stepping stones', s: 'steps', rounds: 2, icon: 'stones', opt: { range: [1, 10] } },
         { t: 'Write 6, 7 and 8', s: 'brush', rounds: 3, icon: 'pennum', opt: { latin: true, chars: ['6', '7', '8'] } },
-        { t: 'Write 9 and 0', s: 'brush', rounds: 2, icon: 'pennum', opt: { latin: true, chars: ['9', '0'] } }],
-        ch: { kinds: ['count', 'spot', 'next'], opt: { range: [6, 10] } } },
-      { goal: 'Big numbers: count in tens to 100, then in hundreds to 1000', acts: [
-        { t: 'Stepping stones 1 to 10', s: 'steps', rounds: 2, icon: 'stones', opt: { range: [1, 10] } },
-        { t: 'Boxes of ten', s: 'tens', rounds: 3, icon: 'tens', opt: { plan: [[1, 0], [2, 0], [3, 0]] } },
-        { t: 'Count in tens to 100', s: 'steps', rounds: 1, icon: 'stones', opt: { seqs: [[10, 20, 30, 40, 50, 60, 70, 80, 90, 100]] } },
+        { t: 'Write 9 and 10', s: 'brush', rounds: 2, icon: 'pennum', opt: { latin: true, chars: ['9', '10'] } }],
+        ch: { kinds: ['count', 'spot', 'next'], opt: { range: [1, 10] } } },
+      // medium: new games for 11 to 100: the number train, boxes of ten and bigger or smaller
+      { goal: 'Numbers 11 to 100', acts: [
+        { t: 'Number train 11 to 20', s: 'train', rounds: 3, icon: 'num', opt: { plan: [[11, 1, 2], [13, 1, 3], [16, 1, 1]] } },
+        { t: 'Boxes of ten', s: 'tens', rounds: 3, icon: 'tens', opt: { plan: [[1, 2], [1, 5], [2, 0]] } },
+        { t: 'Count in tens', s: 'train', rounds: 3, icon: 'num', opt: { plan: [[10, 10, 2], [30, 10, 3], [60, 10, 1]] } },
         { t: 'Tens and ones', s: 'tens', rounds: 3, icon: 'tens', opt: { plan: [[2, 4], [3, 7], [5, 2]] } },
-        { t: 'Count in hundreds to 1000', s: 'steps', rounds: 1, icon: 'stones', opt: { seqs: [[100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]] } },
-        { t: 'Big counting to 100', s: 'tens', rounds: 3, icon: 'tens', opt: { plan: [[7, 3], [9, 5], [10, 0]] } }],
-        ch: { kinds: ['spot', 'next'], rounds: 6, opt: { range: [10, 100], step: 10 } } }] },
+        { t: 'Which is bigger?', s: 'bigger', rounds: 3, icon: 'size', opt: { plan: [[19, 15], [23, 32], [70, 47]] } },
+        { t: 'Number train to 100', s: 'train', rounds: 3, icon: 'num', opt: { plan: [[34, 1, 2], [57, 1, 3], [95, 1, 4]] } },
+        { t: 'Big counting to 100', s: 'tens', rounds: 3, icon: 'tens', opt: { plan: [[6, 8], [9, 5], [10, 0]] } },
+        { t: 'Bigger or smaller', s: 'bigger', rounds: 4, icon: 'size', opt: { ask: 'mixed', plan: [[45, 54], [88, 81], [29, 92, 60], [100, 99]] } }],
+        ch: { kinds: ['spot', 'next'], rounds: 6, opt: { range: [11, 100] } } },
+      // hard: hundreds to 1000
+      { goal: 'Numbers 100 to 1000', acts: [
+        { t: 'Count in hundreds', s: 'steps', rounds: 1, icon: 'stones', opt: { seqs: [[100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]] } },
+        { t: 'Hundreds train', s: 'train', rounds: 3, icon: 'num', opt: { plan: [[100, 100, 2], [400, 100, 3], [600, 100, 4]] } },
+        { t: 'Big balloons', s: 'spot', rounds: 4, icon: 'balloon', opt: { range: [100, 1000], step: 100 } },
+        { t: 'Count on in tens', s: 'train', rounds: 3, icon: 'num', opt: { plan: [[120, 10, 2], [350, 10, 3], [960, 10, 4]] } },
+        { t: 'Which is bigger?', s: 'bigger', rounds: 3, icon: 'size', opt: { plan: [[300, 500], [640, 460], [909, 990]] } },
+        { t: 'Count on in ones', s: 'train', rounds: 3, icon: 'num', opt: { plan: [[101, 1, 2], [246, 1, 3], [996, 1, 4]] } },
+        { t: 'Biggest or smallest', s: 'bigger', rounds: 3, icon: 'size', opt: { ask: 'mixed', plan: [[250, 520, 205], [813, 381, 831], [1000, 100, 999]] } }],
+        ch: { kinds: ['spot', 'next'], rounds: 6, opt: { range: [100, 1000], step: 10 } } }] },
     { id: 'ma2', name: 'Adding', goal: 'Put two groups together and count them all', icon: 'add', levels: [
       { goal: 'Adding to 5', acts: [
         { t: 'Apple adding', s: 'add', rounds: 3, icon: 'add', opt: { plan: [[1, 1], [2, 1], [1, 2]] } },

@@ -204,13 +204,30 @@ export class MapScene extends Game {
     this.build();
     const pet = app.pet; pet.moveTo(this.scene); pet.stay = true; pet.root.scale.setScalar(0.62);
     const S = app.S; const ids = this.ids; const nextId = ids.find(k => S.done[k] === undefined) || ids[ids.length - 1];
-    const at = this.nodes.find(n => n.id === S.lastNode) || this.nodes[0];
+    // Bolo waits at the stage it last played; once that stage is finished it hops on to the next one.
+    // On a fresh visit (or after playing elsewhere) it starts at the next stage to play.
+    const nx = this.nodes.find(n => n.id === nextId) || this.nodes[0];
+    const last = this.nodes.find(n => n.id === S.lastNode);
+    const at = last || nx;
     pet.placeAt(at.x, at.z + 0.05); this.petNode = at;
-    const nx = this.nodes.find(n => n.id === nextId);
-    this.camX = clamp((nx || at).x, this.minX, this.maxX);
+    this.camX = clamp(nx.x, this.minX, this.maxX);
     this.placeCam();
     this.tok = app.token; this.moving = false;
-    setTimeout(() => { if (app.cur === this) { pet.say('hello'); pet.wave = 1.4; } }, 500);
+    const hopOn = at.i < nx.i && S.done[at.id] !== undefined;
+    if (hopOn) this.walkOn(nx);
+    else setTimeout(() => { if (app.cur === this) { pet.say('hello'); pet.wave = 1.4; } }, 500);
+  }
+  // hop from the finished stage to the next one, without starting it
+  async walkOn(n) {
+    const pet = app.pet; const tok = this.tok; this.moving = true;
+    try {
+      await this.wait(600); if (app.cur !== this || this.tok !== tok) return;
+      const q = []; for (let i = this.petNode.i + 1; i <= n.i; i++) q.push([this.nodes[i].x, this.nodes[i].z + 0.05, 3.6]);
+      pet.hopQ = q; pet.setMode('hop');
+      await this.until(() => pet.grounded && pet.mode === 'idle' && Math.hypot(pet.pos.x - n.x, pet.pos.z - n.z) < 0.3);
+      this.petNode = n; app.S.lastNode = n.id; app.save();
+      pet.say('hello'); pet.wave = 1.4; this.fx.ring(pet.worldCenter(), 0xffffff);
+    } catch (e) { return; } finally { if (app.cur === this) this.moving = false; }
   }
   async choose(n) {
     if (this.moving) return;
