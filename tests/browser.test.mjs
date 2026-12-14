@@ -243,3 +243,28 @@ test('read-aloud uses Kokoro at /tts and falls back to the browser voice', async
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+// The playground on a phone, with no play server: sand building, the slide and a swing all work on your own,
+// and the home button goes back to the street.
+test('the playground works on its own on a phone', async () => {
+  const { page, errors } = await open(844, 390, true);
+  await page.evaluate(() => window.__app.go('street')); await sl(1500);
+  assert.equal(await page.evaluate(() => document.querySelector('#sPets').style.display), 'none', 'no count without a server');
+  await page.evaluate(() => window.__app.go('playground')); await sl(2500);
+  assert.equal(await page.evaluate(() => document.querySelector('#sTitle').textContent), 'Playground');
+  await page.evaluate(() => { const g = window.__app.app.cur; for (const k of ['cube', 'cube', 'tower', 'roof', 'flag']) g.autoPlace(k); });
+  assert.equal(await page.evaluate(() => window.__app.app.cur.all().length), 5, 'five pieces in the sand');
+  await page.evaluate(() => window.__app.app.cur.startSlide());
+  await page.waitForFunction(() => !window.__app.app.cur.ride, { timeout: 30000 });
+  await page.evaluate(() => window.__app.app.cur.startSwing(0));
+  await page.waitForFunction(() => { const r = window.__app.app.cur.ride; return r && r.ph >= 2; }, { timeout: 30000 });
+  await page.evaluate(() => { window.__app.app.cur.ride.stop = true; });
+  await page.waitForFunction(() => !window.__app.app.cur.ride, { timeout: 30000 });
+  await page.evaluate(() => window.__app.app.cur.clearPit());
+  assert.equal(await page.evaluate(() => window.__app.app.cur.all().length), 0, 'the bucket empties the sand');
+  await page.screenshot({ path: OUT + 'playground-844.png' });
+  await page.evaluate(() => document.querySelector('#sHome').click()); await sl(1500);
+  assert.equal(await page.evaluate(() => document.querySelector('#sTitle').textContent), 'Our street');
+  assert.deepEqual(errors, []);
+  await page.close();
+});

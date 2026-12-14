@@ -8,6 +8,19 @@ metadata:
   namespace: '{{ .Release.Namespace }}'
 binaryData:
   index.html.gz: {{ .Files.Get "app/index.html.gz.b64" | trim }}
+{{- if .Values.play.enabled }}
+---
+# The playground helper: a small Node program (no packages) that tells every device who is at the
+# playground and what is in the sandpit. It keeps everything in memory and listens only inside the pod.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bolo-play
+  namespace: '{{ .Release.Namespace }}'
+data:
+  play.js: |
+{{ .Files.Get "play.js" | indent 4 }}
+{{- end }}
 ---
 # nginx for the nginx-unprivileged image (port 8080). /tts passes read-aloud requests on to the
 # Kokoro server on this Olares, which the child's browser cannot reach itself. __RESOLVER__ is
@@ -63,6 +76,20 @@ data:
       }
       location /profiles/ { return 404; }
 {{- end }}
+{{- if .Values.play.enabled }}
+      # Playground: who is there and the shared sandpit, from the helper next to nginx.
+      location /play/ {
+        limit_except GET POST { deny all; }
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Cookie "";
+        client_max_body_size 8k;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 5s;
+        add_header Cache-Control "no-store" always;
+      }
+{{- end }}
     }
 ---
 apiVersion: apps/v1
@@ -81,7 +108,8 @@ spec:
       labels: { io.kompose.service: bolo }
       annotations:
         bolo/site: {{ .Files.Get "app/index.html.gz.b64" | sha256sum | trunc 16 | quote }}
-        bolo/conf: {{ printf "%s%s%s%s" .Chart.Version .Values.tts.host .Values.tts.path $data | sha256sum | trunc 16 | quote }}
+        bolo/conf: {{ printf "%s%s%s%s%v" .Chart.Version .Values.tts.host .Values.tts.path $data .Values.play.enabled | sha256sum | trunc 16 | quote }}
+        bolo/play: {{ .Files.Get "play.js" | sha256sum | trunc 16 | quote }}
     spec:
       enableServiceLinks: false
       # Only fsGroup on the pod: Olares adds a network setup container to every app pod that runs as root.
@@ -106,6 +134,9 @@ spec:
               # tell the page whether profiles can be saved here (the folder must be writable by uid 1000)
               if touch /data/.bolo-write-test 2>/dev/null && rm -f /data/.bolo-write-test; then store=/profiles/; else store=off; echo "bolo: /data is not writable, profiles are off"; ls -ld /data; fi
               sed -i "s#<head>#<head><meta name=\"bolo-store\" content=\"$store\">#" /site/index.html
+{{- end }}
+{{- if .Values.play.enabled }}
+              sed -i 's#<head>#<head><meta name="bolo-play" content="/play/">#' /site/index.html
 {{- end }}
           volumeMounts:
             - { name: src, mountPath: /src }
@@ -150,6 +181,29 @@ spec:
           resources:
             requests: { cpu: 20m, memory: 32Mi }
             limits: { cpu: 200m, memory: 128Mi }
+{{- if .Values.play.enabled }}
+        - name: play
+          image: docker.io/library/node:22-alpine
+          command: ["node", "/app/play.js"]
+          env:
+            - { name: HOST, value: "127.0.0.1" }
+            - { name: PORT, value: "8090" }
+          volumeMounts:
+            - { name: play-code, mountPath: /app, readOnly: true }
+          readinessProbe:
+            exec:
+              command: ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/play/count"]
+            initialDelaySeconds: 2
+            periodSeconds: 15
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+{{- end }}
       volumes:
         - name: src
           configMap: { name: bolo-site }
@@ -159,6 +213,10 @@ spec:
           configMap: { name: bolo-nginx }
         - name: conf
           emptyDir: { sizeLimit: 1Mi }
+{{- if .Values.play.enabled }}
+        - name: play-code
+          configMap: { name: bolo-play }
+{{- end }}
 {{- if $data }}
         - name: store
           hostPath: { path: '{{ $data }}', type: DirectoryOrCreate }
