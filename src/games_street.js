@@ -10,6 +10,7 @@ import { toon, withOutline, rnd, pick } from './util.js';
 import { sfx } from './audio.js';
 import { shopPlan, purse } from './money.js';
 import { playCount, playUrl } from './playnet.js';
+import { isXmas, lightString, twinkle, wreath, candyStripe, Snow } from './xmas.js';
 
 export const FOODS = ['apple', 'banana', 'strawberry', 'carrot', 'cookie'];
 export const TOYS = ['balloon', 'duck', 'top', 'hat', 'cup'];
@@ -74,7 +75,7 @@ function building(o) {
   const sign = plate(o.sign, { w: o.w * 0.78, h: 0.46, bg: o.signBg || '#ffffff', color: o.signCol || '#24233d', border: o.signBorder }); sign.position.set(0, o.h - 0.38, 0.72); g.add(sign);
   if (o.awning) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, o.w, 16, 1, false, 0, Math.PI), toon(o.awning)); a.rotation.z = Math.PI / 2; a.position.set(0, 1.62, 0.8); g.add(a); }
   if (o.icon) { const ic = o.icon; ic.position.set(0, o.h + 0.62, 0.1); g.add(ic); g.userData.icon = ic; }
-  return g;
+  g.userData.dims = { w: o.w, h: o.h }; return g;
 }
 function lamp() { const g = new THREE.Group(); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.4, 10), toon(0x5b5a7a)); p.position.y = 1.2; const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), toon(0xfff3b0, { emissive: 0x665a20 })); l.position.y = 2.45; g.add(p, l); shadowAll(g); return g; }
 /* the playground gate: an arch with a little slide and swing peeking out behind it */
@@ -142,8 +143,24 @@ export class Street extends Game {
     };
     for (const [k, s] of Object.entries(this.spots)) { s.b.position.set(s.x, 0, -1.4); this.scene.add(s.b); this.tappable(s.b, () => this.visit(k)); }
     for (const x of [-4.05, -1.35, 1.35, 4.05]) this.add(lamp(), x, 0, -0.35);
+    if (isXmas()) this.buildXmas();
     this.badge = petBadge(); this.badge.position.set(5.4, 1.35, -0.6); this.badge.visible = false; this.scene.add(this.badge);
     this.toyG = new THREE.Group(); this.scene.add(this.toyG);
+  }
+  /* Christmas: snow on the roofs, lights under them, candy-cane lamps with wreaths, and falling snow */
+  buildXmas() {
+    this.xlights = [];
+    for (const s of Object.values(this.spots)) {
+      const d = s.b.userData.dims; if (!d) continue;
+      const cap = new THREE.Mesh(new RoundedBoxGeometry(d.w + 0.36, 0.09, 1.66, 2, 0.04), toon(0xffffff, { rim: 0.3 })); cap.position.set(0, d.h + 0.27, 0); s.b.add(cap);
+      const pts = []; for (let k = 0; k <= 4; k++) pts.push(V(-d.w / 2 - 0.1 + (d.w + 0.2) * k / 4, d.h - 0.04, 0.84));
+      const l = lightString(pts, 0.2, 0.05, 0.034); s.b.add(l); this.xlights.push(l);
+    }
+    const gate = this.spots.play.b, w = wreath(0.22); w.position.set(0, 3.25, 0.62); gate.add(w);
+    const arch = []; for (let k = 0; k <= 8; k++) { const a = Math.PI * k / 8; arch.push(V(Math.cos(a) * 1.1, 2.3 + Math.sin(a) * 1.1, 0.5)); }
+    const al = lightString(arch, 0.22, 0.0, 0.04); gate.add(al); this.xlights.push(al);
+    for (const x of [-4.05, -1.35, 1.35, 4.05]) { this.add(candyStripe(2.25), x, 0.05, -0.35); const wr = wreath(0.16); wr.position.set(x, 1.75, -0.27); this.scene.add(wr); }
+    this.snow = new Snow(this.scene, { n: 200, x: [-8, 8], y: [0, 5.5], z: [-1.8, 4.5] });
   }
   enter() {
     super.enter(); const S = app.S; app.pet.root.scale.setScalar(0.78);
@@ -160,7 +177,8 @@ export class Street extends Game {
     this.pollT = setTimeout(() => this.pollPets(), 4000);
   }
   hud() { $('#sCoins span').textContent = wallet(); $('#sStars span').textContent = app.S.stars; }
-  tick(dt, t) { for (const s of Object.values(this.spots)) { const ic = s.b.userData.icon; if (ic) { ic.rotation.y = t * 1.2; ic.position.y = s.b.userData.iy || (s.b.userData.iy = ic.position.y); ic.position.y += Math.sin(t * 2 + s.x) * 0.06; } } }
+  tick(dt, t) { for (const s of Object.values(this.spots)) { const ic = s.b.userData.icon; if (ic) { ic.rotation.y = t * 1.2; ic.position.y = s.b.userData.iy || (s.b.userData.iy = ic.position.y); ic.position.y += Math.sin(t * 2 + s.x) * 0.06; } }
+    if (this.snow) { this.snow.update(dt, t); this.xlights.forEach((l, i) => twinkle(l.userData.lights, t + i * 0.7)); } }
   async visit(k) {
     if (this.moving) return; const S = app.S, pet = app.pet, s = this.spots[k];
     const no = msg => { sfx.wrong(); pet.sad(); this.wobble(s.b); this.say(msg).catch(() => { }); };

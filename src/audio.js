@@ -83,6 +83,7 @@ export const sfx = {
   ding() { osc('sine', 1046, 1046, 0.5, 0.18); osc('sine', 1568, 1568, 0.6, 0.1, 0.08); },
   evolve() { for (let i = 0; i < 16; i++) osc('triangle', 300 + i * 70, 320 + i * 75, 0.12, 0.1, i * 0.09); },
   tada() { [523, 659, 784, 1046].forEach((f, i) => osc('triangle', f, f, 0.35, 0.16, i * 0.11)); osc('sine', 1046, 1046, 0.9, 0.12, 0.45); },
+  bells() { [1319, 1568, 1760, 2093, 1760, 2637].forEach((f, i) => { osc('sine', f, f, 0.5, 0.09, i * 0.12); osc('triangle', f * 2, f * 2, 0.2, 0.03, i * 0.12); }); },
   click() { osc('square', 1200, 900, 0.03, 0.08); },
   snore(t = 0) { noise(0.9, 0.08, t, 300, 'lowpass'); }
 };

@@ -10,6 +10,7 @@ import { toon, withOutline, rnd, clamp, lerp } from './util.js';
 import { sfx, muted } from './audio.js';
 import { Pet, SPECIES, BOLO } from './bolo.js';
 import { PlayLink } from './playnet.js';
+import { isXmas, xmasTree, present, lightString, twinkle, Snow } from './xmas.js';
 
 const PS = 0.68;                                   // pets are a little smaller here
 const WALK = [-5.0, 5.0, 0.75, 1.6];              // where pets stand around
@@ -64,8 +65,45 @@ export class Playground extends Game {
     for (let x = -7; x <= 7; x += 0.7) { const p = box(0.12, 0.75, 0.08, 0xfff6e6, 0.03); p.position.set(x, 0.38, -2.3); this.scene.add(p); }
     [0.3, 0.6].forEach(y => { const r = box(14.4, 0.08, 0.06, 0xfff6e6, 0.02); r.position.set(0, y, -2.33); this.scene.add(r); });
     this.buildPit(); this.buildSlide(); this.buildSwings();
+    if (isXmas()) this.buildXmas();
     this.remotes = new Map(); this.blocks = []; this.meshes = new Map(); this.pend = []; this.lid = 0;
     this.act = { k: 'idle', n: 0 }; this.ride = null;
+  }
+
+  /* ---------------- Christmas: a tree behind the sandpit, presents, lights and snow ---------------- */
+  buildXmas() {
+    const tree = xmasTree(2.7); tree.position.set(PIT.x, 0, -2.05); this.scene.add(tree); this.tree = tree;
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.9, 2.1, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.y = 1.62; tree.add(hit);
+    this.tappable(tree, () => this.tapTree());
+    this.gifts = [];
+    [[-5.55, -1.62, 0xff4d6d, 0xffd23f, 0.5, 0.42], [-4.98, -1.78, 0x4da6ff, 0xffffff, 0.38, 0.3], [-1.85, -1.78, 0x3dbe6a, 0xff4d6d, 0.5, 0.46], [-2.42, -1.58, 0xb07cff, 0xffd23f, 0.36, 0.3]].forEach(([x, z, c, r, w, h], i) => {
+      const g = present(c, r, w, h); g.position.set(x, 0, z); g.rotation.y = (i % 2 ? -0.35 : 0.3); this.scene.add(g); this.gifts.push(g);
+    });
+    // one tap area for each pair of presents, big enough for small fingers
+    for (const [x, z, pair] of [[-5.3, -1.68, [0, 1]], [-2.1, -1.7, [2, 3]]]) {
+      const h = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 0.7), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      h.position.set(x, 0.45, z); this.scene.add(h); let n = 0;
+      this.tappable(h, () => this.openGift(this.gifts[pair[n++ % 2]]));
+    }
+    const fence = []; for (let x = -7; x <= 7.01; x += 1.4) fence.push(V(x, 0.8, -2.26));
+    const top = SW.bar + 0.08, x0 = SW.x[0] - 0.75, x1 = SW.x[1] + 0.75;
+    this.xlights = [lightString(fence, 0.3, 0.16, 0.045), lightString([V(x0, top, SW.z + 0.08), V((x0 + x1) / 2, top, SW.z + 0.08), V(x1, top, SW.z + 0.08)], 0.28, 0.07, 0.04)];
+    this.xlights.forEach(l => this.scene.add(l));
+    this.snow = new Snow(this.scene, { n: 200, x: [-8, 8], y: [0, 5.5], z: [-2.6, 4] });
+    this.boost = 0; this.xsaid = false;
+  }
+  tapTree() {
+    sfx.bells(); this.boost = 1; this.wobble(this.tree);
+    this.fx.burst(this.tree.userData.star.getWorldPosition(V()), 'sparkle', 12); this.fx.burst(this.tree.userData.star.getWorldPosition(V()), 'star', 6);
+    app.pet.cheer();
+    if (!this.xsaid) { this.xsaid = true; this.say('Merry Christmas! Look at the twinkly lights!').catch(() => { }); }
+  }
+  openGift(g) {
+    const lid = g.userData.lid; if (g.userData.open) return; g.userData.open = true;
+    sfx.tada(); this.tween(lid, { pos: V(0.15, g.userData.h + 0.55, 0.1) }, 0.35, 'out');
+    const p = g.getWorldPosition(V()).add(V(0, g.userData.h + 0.3, 0)); this.fx.burst(p, 'star', 8); this.fx.burst(p, 'sparkle', 8);
+    app.pet.cheer(); this.say(['A present! Hooray!', 'Surprise! It is full of stars!', 'Ho ho ho! What a lovely present!'][Math.floor(Math.random() * 3)]).catch(() => { });
+    setTimeout(() => { if (lid.parent) this.tween(lid, { pos: V(0, g.userData.h, 0) }, 0.4, 'out').then(() => { g.userData.open = false; }).catch(() => { g.userData.open = false; }); }, 2600);
   }
 
   /* ---------------- the sandpit ---------------- */
@@ -345,6 +383,7 @@ export class Playground extends Game {
     this.ride = null; this.act = { k: 'idle', n: 0 }; this.greeted = false; this.blocks = []; this.pend = [];
     for (const [k, m] of this.meshes) { this.untap(m); this.sandG.remove(m); dispose(m); } this.meshes.clear();
     this.swings.forEach(s => { s.rider = null; s.A = 0; });
+    if (this.gifts) { this.boost = 0; this.xsaid = false; this.gifts.forEach(g => { g.userData.open = false; g.userData.lid.position.set(0, g.userData.h, 0); }); }
     this.link = new PlayLink(() => this.me(), j => this.onData(j));
     this.link.start(); this.chip();
     this.hopPath(pet, 2.8, 1.2);
@@ -385,6 +424,11 @@ export class Playground extends Game {
       p.update(dt, t, this.world);
     }
     muted.v = m0;
+    if (this.tree) {
+      this.boost = Math.max(0, this.boost - dt * 0.35);
+      twinkle(this.tree.userData.lights, t, this.boost); this.xlights.forEach((l, i) => twinkle(l.userData.lights, t + i, this.boost * 0.6));
+      this.tree.userData.star.rotation.y = t * (0.6 + this.boost * 6); this.snow.update(dt, t);
+    }
     super.update(dt, t);
     for (const m of this.meshes.values()) { if (m.userData.ty !== undefined) { m.position.x += (m.userData.tx - m.position.x) * Math.min(1, dt * 12); m.position.z += (m.userData.tz - m.position.z) * Math.min(1, dt * 12); m.position.y += (m.userData.ty - m.position.y) * Math.min(1, dt * 12); } }
   }

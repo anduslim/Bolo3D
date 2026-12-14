@@ -254,6 +254,11 @@ test('the playground works on its own on a phone', async () => {
   assert.equal(await page.evaluate(() => document.querySelector('#sTitle').textContent), 'Playground');
   await page.evaluate(() => { const g = window.__app.app.cur; for (const k of ['cube', 'cube', 'tower', 'roof', 'flag']) g.autoPlace(k); });
   assert.equal(await page.evaluate(() => window.__app.app.cur.all().length), 5, 'five pieces in the sand');
+  // in December the tree lights up when tapped and a present opens
+  if (await page.evaluate(() => !!window.__app.app.cur.tree)) {
+    await page.evaluate(() => { const g = window.__app.app.cur; g.tapTree(); g.openGift(g.gifts[0]); });
+    assert.deepEqual(await page.evaluate(() => { const g = window.__app.app.cur; return [g.boost > 0, g.gifts[0].userData.open]; }), [true, true]);
+  }
   await page.evaluate(() => window.__app.app.cur.startSlide());
   await page.waitForFunction(() => !window.__app.app.cur.ride, { timeout: 30000 });
   await page.evaluate(() => window.__app.app.cur.startSwing(0));
