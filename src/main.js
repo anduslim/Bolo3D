@@ -61,7 +61,7 @@ const pet = new Pet(scene);
 pet.stage = S.stage || 0; pet.restyle(S.pet || {});
 Object.assign(app, { renderer, camera, canvas, pet });
 import { HANZI as __H } from './hanzi.js'; window.__med = (c, k) => __H[c].medians[k];
-window.__app = { pet, world, camera, scene, renderer, app, go: (...a) => go(...a) };
+window.__app = { pet, world, camera, scene, renderer, app, go: (...a) => go(...a), say: (t, o) => say(t, o).catch(() => { }), stopTalk };
 export const owned = k => OUTFITS[k] && (OUTFITS[k].free || (S.won || []).includes(k) || !!(S.unlock && S.unlock.all));
 export function wearOutfit() {
   ['hat', 'eyes', 'neck'].forEach(slot => { const k = S.outfit[slot]; if (k && owned(k)) { const [d, off] = SLOT_DIR[slot]; pet.attach(slot, outfit(k), d, off); } else pet.detach(slot); });
